@@ -20,20 +20,11 @@ import '../styles/saasui.css';
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <script is:inline>
-      // Set direction before paint to avoid RTL flash.
-      try {
-        const lang = localStorage.getItem('vaelor.lang') === 'fa' ? 'fa' : 'en';
-        document.documentElement.lang = lang;
-        document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
-        document.documentElement.dataset.lang = lang;
-      } catch (_) {}
-    </script>
     <script>
       import { mountUI } from '../scripts/ui.ts';
       mountUI();
@@ -89,10 +80,6 @@ import '../styles/saasui.css';
           </div>
           <div class="md-topbar-right">
             <span class="md-chip"><span class="dot"></span><span data-i18n="md.live">LIVE</span></span>
-            <div class="lang-toggle" aria-label="Language">
-              <button type="button" data-lang="en" class="is-active">EN</button>
-              <button type="button" data-lang="fa">FA</button>
-            </div>
             <a href="/login.html" class="nav-cta" data-i18n="nav.signin">Sign in</a>
           </div>
         </header>

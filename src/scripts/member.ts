@@ -1051,7 +1051,7 @@ async function toggleKillSwitch(): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Connection kill switch (اتصال سیستم به متاتریدر)                     */
+/* Connection kill switch (system link to MetaTrader)                   */
 /* ------------------------------------------------------------------ */
 interface KillSwitchState {
   ok?: boolean;

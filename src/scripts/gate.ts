@@ -123,14 +123,11 @@ function applySectionGates(): void {
     // overlay above already mutes the content behind, so tell visitors how
     // to get this section.
     const sub = document.createElement('div');
-    const subPersian = document.createElement('p');
-    subPersian.textContent = 'برای دسترسی به این بخش باید اشتراک تهیه کنید.';
-    subPersian.style.cssText = 'color:#c7c2bc;font-size:12px;font-family:Inter;margin:0';
     const subEnglish = document.createElement('p');
     subEnglish.textContent = 'Subscribe for access to this section.';
     subEnglish.style.cssText =
       'color:#7d7774;font-size:11px;font-style:italic;margin:4px 0 0';
-    sub.append(subPersian, subEnglish);
+    sub.append(subEnglish);
 
     const body = document.createElement('p');
     body.textContent = FEATURES[key].freeFallback;

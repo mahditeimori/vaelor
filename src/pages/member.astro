@@ -271,10 +271,6 @@ import '../styles/global.css';
         </div>
 
         <div class="flex items-center gap-3">
-          <div class="lang-toggle" aria-label="Language">
-            <button type="button" data-lang="fa" class="is-active">FA</button>
-            <button type="button" data-lang="en">EN</button>
-          </div>
           <button onclick="refreshBridgeConnection()" id="bridge-status-pill" title="Re-check your cloud bridge connection" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-950/60 border border-amber-500/50 text-amber-200 text-xs font-mono hover:bg-amber-900/70 transition cursor-pointer">
             <span id="bridge-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
             <span id="bridge-text">BRIDGE: NOT PAIRED</span>

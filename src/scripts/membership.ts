@@ -423,7 +423,7 @@ const PLANS_ANCHOR = '/member/#membership';
  * so the popup ends with this sentence telling the member why.
  */
 export const LOCK_MESSAGE =
-  'برای دسترسی به این بخش باید اشتراک تهیه کنید. — Subscribe for access to this section.';
+  'Subscribe for access to this section.';
 
 export function openFeatureLock(feature: FeatureKey): void {
   if (typeof document === 'undefined') return;
