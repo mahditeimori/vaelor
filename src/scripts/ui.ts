@@ -122,10 +122,11 @@ const DICT: Record<Lang, Record<string, string>> = {
 const STORAGE_KEY = 'vaelor.lang';
 
 function currentLang(): Lang {
+  // English is the site default; Persian stays available via the FA toggle.
   try {
-    return localStorage.getItem(STORAGE_KEY) === 'en' ? 'en' : 'fa';
+    return localStorage.getItem(STORAGE_KEY) === 'fa' ? 'fa' : 'en';
   } catch {
-    return 'fa';
+    return 'en';
   }
 }
 

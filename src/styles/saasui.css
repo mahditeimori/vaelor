@@ -165,6 +165,58 @@
   .saas-btn:hover, .saas-card:hover { transform: none; }
 }
 
+/* Homepage toggle → member dashboard */
+.home-hero { min-height: calc(100vh - var(--header-h) - 80px); justify-content: center; }
+.home-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 0 20px;
+  margin-top: 10px;
+  border-radius: var(--saas-radius-pill);
+  border: 1px solid var(--saas-border-strong);
+  background: var(--saas-panel);
+  color: var(--saas-text);
+  text-decoration: none;
+  font-weight: 600;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.home-toggle:hover,
+.home-toggle:focus-visible {
+  border-color: var(--saas-accent);
+  background: var(--saas-panel-2);
+  text-decoration: none;
+  outline: none;
+}
+.home-toggle:focus-visible { outline: 2px solid var(--saas-accent); outline-offset: 3px; }
+.home-toggle-track {
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(124, 92, 255, 0.18);
+  border: 1px solid var(--saas-border-strong);
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+}
+.home-toggle-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--saas-accent);
+  box-shadow: 0 0 12px rgba(124, 92, 255, 0.6);
+  transition: transform 0.18s ease;
+}
+.home-toggle:hover .home-toggle-thumb,
+.home-toggle:focus-visible .home-toggle-thumb { transform: translateX(18px); }
+.home-toggle-arrow { color: var(--saas-muted); font-size: 0.85rem; }
+@media (prefers-reduced-motion: reduce) {
+  .home-toggle, .home-toggle-thumb { transition: none; }
+  .home-toggle:hover .home-toggle-thumb,
+  .home-toggle:focus-visible .home-toggle-thumb { transform: none; }
+}
+
 /* SaasUI nav: logo left, links center, actions right */
 .saas-nav { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; }
 .saas-nav .nav-center { justify-content: center; }

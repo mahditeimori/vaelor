@@ -6,10 +6,11 @@ interface Props {
 const { title, description = 'Vaelor member dashboard — live access and execution tools.' } = Astro.props;
 import '../styles/global.css';
 import '../styles/ui-enhancements.css';
+import '../styles/saasui.css';
 ---
 
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -27,7 +28,7 @@ import '../styles/ui-enhancements.css';
     <script is:inline>
       // Set direction before paint to avoid RTL flash.
       try {
-        const lang = localStorage.getItem('vaelor.lang') === 'en' ? 'en' : 'fa';
+        const lang = localStorage.getItem('vaelor.lang') === 'fa' ? 'fa' : 'en';
         document.documentElement.lang = lang;
         document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
         document.documentElement.dataset.lang = lang;
@@ -54,25 +55,25 @@ import '../styles/ui-enhancements.css';
         </button>
 
         <nav class="md-nav-group" aria-label="Dashboard sections">
-          <p class="md-nav-title collapse-label" data-i18n="md.overview">نمای کلی</p>
-          <a href="/member/dashboard" class="md-nav-link is-active" title="نمای کلی"><i class="fa-solid fa-house"></i><span class="collapse-label" data-i18n="md.overview">نمای کلی</span></a>
-          <a href="/member" class="md-nav-link" title="سیگنال‌ها"><i class="fa-solid fa-gauge-high"></i><span class="collapse-label" data-i18n="md.signals">سیگنال‌ها</span></a>
-          <a href="/execution" class="md-nav-link" title="ترمینال لایو"><i class="fa-solid fa-terminal"></i><span class="collapse-label" data-i18n="md.terminal">ترمینال لایو</span></a>
+          <p class="md-nav-title collapse-label" data-i18n="md.overview">Overview</p>
+          <a href="/member/dashboard" class="md-nav-link is-active" title="Overview"><i class="fa-solid fa-house"></i><span class="collapse-label" data-i18n="md.overview">Overview</span></a>
+          <a href="/member" class="md-nav-link" title="Signals"><i class="fa-solid fa-gauge-high"></i><span class="collapse-label" data-i18n="md.signals">Signals</span></a>
+          <a href="/execution" class="md-nav-link" title="Live terminal"><i class="fa-solid fa-terminal"></i><span class="collapse-label" data-i18n="md.terminal">Live terminal</span></a>
 
-          <p class="md-nav-title collapse-label" data-i18n="md.accounts">حساب‌ها</p>
-          <a href="/dashboard" class="md-nav-link" title="داشبورد ساختار"><i class="fa-solid fa-chart-column"></i><span class="collapse-label" data-i18n="md.overview">داشبورد ساختار</span></a>
-          <a href="/ai" class="md-nav-link" title="هوش مصنوعی"><i class="fa-solid fa-brain"></i><span class="collapse-label" data-i18n="md.ai">هوش مصنوعی</span></a>
-          <a href="/news" class="md-nav-link" title="اخبار"><i class="fa-solid fa-newspaper"></i><span class="collapse-label" data-i18n="md.news">اخبار</span></a>
+          <p class="md-nav-title collapse-label" data-i18n="md.accounts">Accounts</p>
+          <a href="/dashboard" class="md-nav-link" title="Structure dashboard"><i class="fa-solid fa-chart-column"></i><span class="collapse-label" data-i18n="md.overview">Structure dashboard</span></a>
+          <a href="/ai" class="md-nav-link" title="AI desk"><i class="fa-solid fa-brain"></i><span class="collapse-label" data-i18n="md.ai">AI desk</span></a>
+          <a href="/news" class="md-nav-link" title="News"><i class="fa-solid fa-newspaper"></i><span class="collapse-label" data-i18n="md.news">News</span></a>
 
-          <p class="md-nav-title collapse-label" data-i18n="md.settings">تنظیمات</p>
-          <a href="/privacy" class="md-nav-link" title="حساب امن"><i class="fa-solid fa-shield-halved"></i><span class="collapse-label" data-i18n="md.secure">حساب امن</span></a>
-          <a href="/login.html" class="md-nav-link" title="خروج"><i class="fa-solid fa-arrow-right-from-bracket"></i><span class="collapse-label" data-i18n="md.signout">خروج</span></a>
+          <p class="md-nav-title collapse-label" data-i18n="md.settings">Settings</p>
+          <a href="/privacy" class="md-nav-link" title="Secure account"><i class="fa-solid fa-shield-halved"></i><span class="collapse-label" data-i18n="md.secure">Secure account</span></a>
+          <a href="/login.html" class="md-nav-link" title="Sign out"><i class="fa-solid fa-arrow-right-from-bracket"></i><span class="collapse-label" data-i18n="md.signout">Sign out</span></a>
         </nav>
 
         <div class="md-sidebar-foot">
           <div class="md-help-card">
-            <b data-i18n="md.help">نیاز به کمک دارید؟</b>
-            <span data-i18n="md.helpSub">تیم پشتیبانی آماده است.</span>
+            <b data-i18n="md.help">Need help?</b>
+            <span data-i18n="md.helpSub">Our support desk is ready.</span>
             <a href="/docs">docs →</a>
           </div>
         </div>
@@ -83,16 +84,16 @@ import '../styles/ui-enhancements.css';
           <div class="md-topbar-left">
             <div class="md-search">
               <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-              <input type="search" placeholder="جستجو…" data-i18n-ph="md.search" aria-label="Search" />
+              <input type="search" placeholder="Search…" data-i18n-ph="md.search" aria-label="Search" />
             </div>
           </div>
           <div class="md-topbar-right">
             <span class="md-chip"><span class="dot"></span><span data-i18n="md.live">LIVE</span></span>
             <div class="lang-toggle" aria-label="Language">
-              <button type="button" data-lang="fa" class="is-active">FA</button>
-              <button type="button" data-lang="en">EN</button>
+              <button type="button" data-lang="en" class="is-active">EN</button>
+              <button type="button" data-lang="fa">FA</button>
             </div>
-            <a href="/login.html" class="nav-cta" data-i18n="nav.signin">ورود / ثبت نام</a>
+            <a href="/login.html" class="nav-cta" data-i18n="nav.signin">Sign in</a>
           </div>
         </header>
         <main class="md-content saas-page" dir="ltr">
