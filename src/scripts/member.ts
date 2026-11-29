@@ -8,9 +8,9 @@
  *
  * Data honesty rules:
  *   - Nothing is rendered as a broker fill unless the bridge confirmed it.
- *   - With no paired bridge the page runs in PREVIEW mode: sample quotes and
- *     sample blotter rows, both clearly labelled, and LIVE BROKER routing is
- *     refused instead of being faked.
+ *   - With no paired bridge the page runs in PREVIEW mode: quotes are labelled
+ *     samples, the blotter stays empty, and LIVE BROKER routing is refused
+ *     instead of being faked.
  *   - Live figures are polled from the member's own bridge instance
  *     (`vaelor.bridge.pairing` → { url, token }).
  */
@@ -122,7 +122,6 @@ interface DeskRow {
   tp: number | null;
   strategy: string;
   pnl: number;
-  simulated: boolean;
 }
 
 interface SampleQuote {
@@ -167,10 +166,8 @@ const state: DesignState = {
     CLZ6: { bid: 71.42, ask: 71.45, spread: '0.03', day: '-0.45%', sl: 70.8, tp: 72.8 },
     BTCUSD: { bid: 89420, ask: 89435, spread: '15', day: '+2.4%', sl: 88500, tp: 91200 },
   },
-  positions: [
-    { id: 'DEMO-90412', ticket: null, symbol: 'ESZ6', side: 'BUY', lots: 0.25, entry: 5884.5, sl: 5875, tp: 5910, strategy: 'sample · VWAP Mean Reversion v2', pnl: 968.75, simulated: true },
-    { id: 'DEMO-90419', ticket: null, symbol: 'XAUUSD', side: 'BUY', lots: 0.1, entry: 2737.6, sl: 2728, tp: 2760, strategy: 'sample · manual trade', pnl: 451.75, simulated: true },
-  ],
+  // Populated only from a connected MetaTrader bridge.
+  positions: [],
 };
 
 let user: MemberUser | null = null;
@@ -499,7 +496,7 @@ function applyDataMode(): void {
   if (banner) banner.classList.toggle('hidden', state.linked);
 
   const pnlLabel = document.getElementById('pnl-label');
-  if (pnlLabel) pnlLabel.textContent = state.linked ? 'OPEN P&L:' : 'SAMPLE OPEN P&L:';
+  if (pnlLabel) pnlLabel.textContent = 'OPEN P&L:';
 
   const chip = document.getElementById('bridge-chip');
   if (chip) {
@@ -559,6 +556,7 @@ async function connectBridge(announce: boolean): Promise<void> {
     setBridgePill('unpaired', 'BRIDGE: NOT PAIRED');
     applyDataMode();
     restoreCuratedSymbols();
+    renderPositionsTable();
     if (announce) showToast('No bridge paired yet. Open Account / Pairing and paste your instance token.', 'error');
     return;
   }
@@ -581,6 +579,7 @@ async function connectBridge(announce: boolean): Promise<void> {
     setBridgePill('offline', `BRIDGE: ${state.bridgeHost} UNREACHABLE`);
     applyDataMode();
     restoreCuratedSymbols();
+    renderPositionsTable();
     if (announce) showToast(`Could not reach ${state.bridgeHost} — ${message(err)}`, 'error');
   }
 }
@@ -852,24 +851,7 @@ async function submitOrderTicket(): Promise<void> {
     return;
   }
 
-  const quote = state.symbols[ticket.symbol];
-  if (!quote) return;
-  const fill = state.orderSide === 'BUY' ? quote.ask : quote.bid;
-  state.positions.unshift({
-    id: `SIM-${Math.floor(10000 + Math.random() * 90000)}`,
-    ticket: null,
-    symbol: ticket.symbol,
-    side: state.orderSide,
-    lots: ticket.lots,
-    entry: fill,
-    sl: ticket.sl > 0 ? ticket.sl : null,
-    tp: ticket.tp > 0 ? ticket.tp : null,
-    strategy: `sample · ${ticket.strategy === 'manual trade' ? 'manual trade' : ticket.strategy}`,
-    pnl: 0,
-    simulated: true,
-  });
-  renderPositionsTable();
-  showToast(`SIMULATED FILL — NOT SENT TO A BROKER: ${state.orderSide} ${ticket.lots.toFixed(2)} ${ticket.symbol} @ ${fill.toLocaleString()}.`, 'info');
+  showToast('No bridge paired. Pair your MetaTrader bridge to route orders and populate the blotter.', 'error');
 }
 
 /* ------------------------------------------------------------------ */
@@ -887,7 +869,6 @@ function toDeskRow(position: BridgePosition): DeskRow {
     tp: position.tp == null ? null : Number(position.tp),
     strategy: position.strategyId || position.comment || 'manual trade',
     pnl: Number(position.profit) || 0,
-    simulated: false,
   };
 }
 
@@ -914,11 +895,16 @@ function renderPositionsTable(): void {
   const tbody = document.getElementById('positions-table-body');
   const badge = document.getElementById('nav-pos-count');
   const pnlBadge = document.getElementById('total-pnl-badge');
-  if (badge) badge.textContent = String(state.positions.length);
+  // The blotter is a live account view: never show rows without a bridge.
+  const rows = state.linked ? state.positions : [];
+  if (badge) badge.textContent = String(rows.length);
 
-  if (state.positions.length === 0) {
+  if (rows.length === 0) {
     if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-slate-400 font-mono">No open positions. Use the Execution Desk to route a new order.</td></tr>';
+      const emptyMessage = state.linked
+        ? 'No open positions.'
+        : 'Connect your MetaTrader bridge to see active trades and positions.';
+      tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400 font-mono">${emptyMessage}</td></tr>`;
     }
     if (pnlBadge) {
       pnlBadge.textContent = '$0.00';
@@ -929,7 +915,7 @@ function renderPositionsTable(): void {
 
   let totalPnl = 0;
   if (tbody) {
-    tbody.innerHTML = state.positions
+    tbody.innerHTML = rows
       .map((pos, idx) => {
         totalPnl += pos.pnl;
         const sideCls = pos.side === 'BUY'
@@ -937,12 +923,9 @@ function renderPositionsTable(): void {
           : 'bg-rose-950/80 text-rose-300 border-rose-500/40';
         const pnlCls = pos.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400';
         const pnlPrefix = pos.pnl >= 0 ? '+$' : '-$';
-        const sampleCls = pos.simulated
-          ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] uppercase">sample</span>'
-          : '';
         return `
         <tr class="hover:bg-white/[0.02] transition">
-          <td class="py-3.5 px-4 text-slate-300">${esc(pos.id)}${sampleCls}</td>
+          <td class="py-3.5 px-4 text-slate-300">${esc(pos.id)}</td>
           <td class="py-3.5 px-4 font-bold text-white">${esc(pos.symbol)}</td>
           <td class="py-3.5 px-4"><span class="px-2.5 py-0.5 rounded border text-xs ${sideCls}">${esc(pos.side)}</span></td>
           <td class="py-3.5 px-4 text-white">${pos.lots.toFixed(2)}</td>
@@ -977,7 +960,7 @@ async function closePosition(index: number): Promise<void> {
   }
   state.positions.splice(index, 1);
   renderPositionsTable();
-  showToast(`Removed sample row ${row.id} (${row.symbol}). Nothing was sent to a broker.`, 'info');
+  showToast(`Removed stale local row ${row.id} (${row.symbol}). Nothing was sent to a broker.`, 'info');
 }
 
 async function flattenAllPositions(): Promise<void> {
@@ -999,7 +982,7 @@ async function flattenAllPositions(): Promise<void> {
   const count = state.positions.length;
   state.positions = [];
   renderPositionsTable();
-  showToast(`Cleared ${count} sample rows. No broker orders were sent.`, 'info');
+  showToast(`Cleared ${count} position rows. No broker orders were sent.`, 'info');
 }
 
 /* ------------------------------------------------------------------ */

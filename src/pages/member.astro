@@ -262,7 +262,7 @@ import '../styles/global.css';
             </button>
             <button onclick="switchTab('terminal')" id="nav-terminal" class="nav-pill-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-white/5 border border-transparent">
               <i class="fa-solid fa-chart-line text-[11px]"></i> Live Terminal
-              <span id="nav-pos-count" class="px-1.5 py-0.2 bg-rose-500/20 border border-rose-500/40 text-rose-300 rounded-full text-[10px] font-mono">2</span>
+              <span id="nav-pos-count" class="px-1.5 py-0.2 bg-rose-500/20 border border-rose-500/40 text-rose-300 rounded-full text-[10px] font-mono">0</span>
             </button>
             <button onclick="switchTab('playbook')" id="nav-playbook" class="nav-pill-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-white/5 border border-transparent">
               <i class="fa-solid fa-book-open-reader text-[11px] text-amber-400"></i> Playbook
@@ -300,8 +300,8 @@ import '../styles/global.css';
         <i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5"></i>
         <div>
           <strong class="text-amber-300 font-mono">PREVIEW DATA — NO BRIDGE PAIRED.</strong>
-          Quotes, blotter rows and fills on this page are illustrative samples, not your account.
-          Pair your cloud bridge in <em>Account / Auth</em> and this banner disappears.
+          Quotes and ticket previews on this page are illustrative samples, not your account.
+          The blotter stays empty until you pair your cloud bridge in <em>Account / Pairing</em>.
         </div>
       </div>
       <!-- TAB 1: OVERVIEW -->
@@ -733,8 +733,8 @@ import '../styles/global.css';
             </div>
             <div class="flex items-center gap-3">
               <div class="px-4 py-2 rounded-xl bg-[#0b0608] border border-[#592e42] font-mono text-xs">
-                <span class="text-slate-400 mr-2" id="pnl-label">SAMPLE OPEN P&amp;L:</span>
-                <span id="total-pnl-badge" class="text-emerald-400 font-bold text-sm">+$2,420.25</span>
+                <span class="text-slate-400 mr-2" id="pnl-label">OPEN P&amp;L:</span>
+                <span id="total-pnl-badge" class="text-emerald-400 font-bold text-sm">$0.00</span>
               </div>
               <button onclick="switchTab('execution')" class="btn-primary-crimson px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
                 <i class="fa-solid fa-plus"></i> New Order Ticket
