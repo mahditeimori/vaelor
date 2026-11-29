@@ -1,0 +1,15 @@
+---
+// SaasUI section: centered pill + title + lede, dark card grid.
+interface Props { pill?: string; title?: string; lede?: string; class?: string; }
+const { pill, title, lede, class: extra = '' } = Astro.props;
+---
+<section class={`saas-section ${extra}`.trim()} dir="ltr">
+  {(pill || title || lede) && (
+    <div class="saas-section-head">
+      {pill && <span class="saas-pill">{pill}</span>}
+      {title && <h2 class="saas-section-title">{title}</h2>}
+      {lede && <p class="saas-lede">{lede}</p>}
+    </div>
+  )}
+  <slot />
+</section>

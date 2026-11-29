@@ -1,0 +1,10 @@
+---
+// Large rounded preview frame clipped at the bottom (SaasUI hero image slot).
+interface Props { class?: string; }
+const { class: extra = '' } = Astro.props;
+---
+<div class="saas-preview" dir="ltr">
+  <div class={`saas-preview-frame ${extra}`.trim()}>
+    <slot />
+  </div>
+</div>

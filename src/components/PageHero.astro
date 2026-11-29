@@ -1,0 +1,56 @@
+---
+// SaasUI-style centered hero. Title -> subtitle -> extra info order, LTR.
+interface Props {
+  pill?: string;
+  pillAccent?: string;
+  pillHref?: string;
+  title: string;
+  lede?: string;
+  primaryLabel?: string;
+  primaryHref?: string;
+  secondaryLabel?: string;
+  secondaryHref?: string;
+  logos?: { src: string; alt: string }[];
+  ariaLabelledby?: string;
+}
+const {
+  pill,
+  pillAccent,
+  pillHref,
+  title,
+  lede,
+  primaryLabel,
+  primaryHref,
+  secondaryLabel,
+  secondaryHref,
+  logos = [],
+  ariaLabelledby,
+} = Astro.props;
+---
+<section class="saas-hero" aria-labelledby={ariaLabelledby} dir="ltr">
+  {pill && (
+    pillHref
+      ? <a class="saas-pill" href={pillHref}>
+          <span>{pill}</span>
+          {pillAccent && <span class="saas-pill-accent">{pillAccent}</span>}
+        </a>
+      : <span class="saas-pill">
+          <span>{pill}</span>
+          {pillAccent && <span class="saas-pill-accent">{pillAccent}</span>}
+        </span>
+  )}
+  <h1 class="saas-h1" id={ariaLabelledby}>{title}</h1>
+  {lede && <p class="saas-lede">{lede}</p>}
+  {(primaryLabel || secondaryLabel) && (
+    <div class="saas-cta-row">
+      {primaryLabel && <a class="saas-btn saas-btn-primary" href={primaryHref ?? '#'}>{primaryLabel}</a>}
+      {secondaryLabel && <a class="saas-btn saas-btn-secondary" href={secondaryHref ?? '#'}>{secondaryLabel}</a>}
+    </div>
+  )}
+  {logos.length > 0 && (
+    <div class="saas-logos" aria-label="Trusted by">
+      {logos.map((l) => <img src={l.src} alt={l.alt} loading="lazy" decoding="async" />)}
+    </div>
+  )}
+  <slot />
+</section>

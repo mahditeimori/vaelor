@@ -9,10 +9,11 @@ const pageTitle = `${title} — Vaelor Trading LLC`;
 import '../styles/global.css';
 import '../styles/ui-enhancements.css';
 import '../styles/scroll-animations.css';
+import '../styles/saasui.css';
 ---
 
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -21,7 +22,7 @@ import '../styles/scroll-animations.css';
     <script is:inline>
       // Force English layouts to LTR; everything else stays RTL.
       try {
-        const lang = localStorage.getItem('vaelor.lang') || 'fa';
+        const lang = localStorage.getItem('vaelor.lang') || 'en';
         const isEn = lang === 'en';
         document.documentElement.lang = isEn ? 'en' : 'fa';
         document.documentElement.dir = isEn ? 'ltr' : 'rtl';
@@ -59,24 +60,25 @@ import '../styles/scroll-animations.css';
     <div class="bg-matrix" aria-hidden="true"></div>
     {variant !== 'landing' && (
       <header class="site-header">
-        <div class="nav-split">
-          <div class="nav-features">
-            <a href="/" class="brand" aria-label="Vaelor home">
-              <img src="/vaelor-trading-intelligence.png" alt="Vaelor" width="760" height="253" decoding="async" />
-            </a>
-            <a href="/" class="nav-link" data-i18n="nav.home" aria-current={Astro.url.pathname === '/' ? 'page' : undefined}>نمای کلی</a>
-            <a href="/dashboard" class="nav-link" data-i18n="nav.dashboard" aria-current={Astro.url.pathname.startsWith('/dashboard') ? 'page' : undefined}>تحلیل ماکرو</a>
-            <a href="/terminal" class="nav-link" data-i18n="nav.terminal" aria-current={Astro.url.pathname.startsWith('/terminal') ? 'page' : undefined}>ترمینال</a>
-            <a href="/execution" class="nav-link" data-i18n="nav.execution" aria-current={Astro.url.pathname.startsWith('/execution') ? 'page' : undefined}>اجرا</a>
-            <a href="/ai" class="nav-link" data-i18n="nav.ai" aria-current={Astro.url.pathname.startsWith('/ai') ? 'page' : undefined}>هوش مصنوعی</a>
+        <div class="nav-split saas-nav">
+          <a href="/" class="brand" aria-label="Vaelor home">
+            <img src="/vaelor-trading-intelligence.png" alt="Vaelor" width="760" height="253" decoding="async" />
+          </a>
+          <div class="nav-features nav-center">
+            <a href="/" class="nav-link" data-i18n="nav.home" aria-current={Astro.url.pathname === '/' ? 'page' : undefined}>Overview</a>
+            <a href="/dashboard" class="nav-link" data-i18n="nav.dashboard" aria-current={Astro.url.pathname.startsWith('/dashboard') ? 'page' : undefined}>Macro</a>
+            <a href="/terminal" class="nav-link" data-i18n="nav.terminal" aria-current={Astro.url.pathname.startsWith('/terminal') ? 'page' : undefined}>Terminal</a>
+            <a href="/execution" class="nav-link" data-i18n="nav.execution" aria-current={Astro.url.pathname.startsWith('/execution') ? 'page' : undefined}>Execution</a>
+            <a href="/ai" class="nav-link" data-i18n="nav.ai" aria-current={Astro.url.pathname.startsWith('/ai') ? 'page' : undefined}>AI</a>
+            <a href="/news" class="nav-link" data-i18n="nav.news" aria-current={Astro.url.pathname.startsWith('/news') ? 'page' : undefined}>News</a>
           </div>
           <div class="nav-actions">
+            <a href="/docs" class="nav-link" data-i18n="nav.docs" aria-label="Search docs">Docs</a>
             <div class="lang-toggle" aria-label="Language">
-              <button type="button" data-lang="fa" class="is-active">FA</button>
-              <button type="button" data-lang="en">EN</button>
+              <button type="button" data-lang="en" class="is-active">EN</button>
+              <button type="button" data-lang="fa">FA</button>
             </div>
-            <a href="/login.html" class="nav-signin" data-i18n="nav.signin">ورود / ثبت نام</a>
-            <a href="/member/dashboard" class="nav-cta" data-i18n="nav.openAccount">داشبورد مشتری</a>
+            <a href="/member/dashboard" class="nav-cta saas-btn saas-btn-primary" data-i18n="nav.openAccount">Open account</a>
           </div>
         </div>
       </header>
