@@ -715,12 +715,12 @@ async function runCustomAnalysis(): Promise<void> {
 function renderToggles(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-calendar]').forEach((btn) => {
     const on = btn.dataset.calendar === viewPrefs.calendar;
-    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.classList.toggle('is-active', on);
   });
   document.querySelectorAll<HTMLButtonElement>('[data-tz]').forEach((btn) => {
     const on = btn.dataset.tz === viewPrefs.tz;
-    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.classList.toggle('is-active', on);
   });
 }
@@ -760,7 +760,7 @@ function refreshPrefsView(): void {
 /* ------------------------------------------------------------------ */
 
 function wireTabs(): void {
-  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"][data-tab]'));
+  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"][data-tab]')).filter((t) => !t.hidden);
   if (!tabs.length) return;
   const activate = (tab: HTMLButtonElement, focus = true) => {
     const target = tab.dataset.tab;
@@ -836,19 +836,11 @@ function wireFilters(): void {
 function applyMembershipTabs(): void {
   const tab = document.querySelector<HTMLButtonElement>('[role="tab"][data-tab="custom"]');
   const panel = document.getElementById('nw-panel-custom');
-  const engineTab = document.querySelector<HTMLButtonElement>('[role="tab"][data-tab="engine"]');
-  const enginePanel = document.getElementById('nw-panel-engine');
   const vm = (window as unknown as { VaelorMembership?: { can: (f: string) => boolean } }).VaelorMembership;
   if (!vm?.can) return;
   const allowed = vm.can('news_custom_ai');
   if (tab) tab.hidden = !allowed;
   if (panel) panel.hidden = !allowed;
-  if (!allowed && engineTab && enginePanel) {
-    engineTab.setAttribute('aria-selected', 'true');
-    engineTab.classList.add('is-active');
-    engineTab.tabIndex = 0;
-    enginePanel.hidden = false;
-  }
 }
 
 export function mountNews(): void {
@@ -857,10 +849,10 @@ export function mountNews(): void {
   window.setInterval(tickClocks, 1000);
   renderToggles();
   wireToggles();
+  applyMembershipTabs();
   wireTabs();
   wireFilters();
   renderDaySelector();
-  applyMembershipTabs();
   void loadWeek(0).then(() => {
     renderDaySelector();
     renderCustomDayOptions();

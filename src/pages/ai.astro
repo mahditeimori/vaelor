@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
 
 const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
 ---
@@ -9,21 +10,47 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
   description="Connect any AI assistant to the Vaelor macro terminal over MCP or plain REST — live CFTC COT, open interest, futures volume and price series."
 >
   <main class="shell ai-page scroll-reveal saas-page" dir="ltr" data-gate="ai_chat">
-    <section class="hero" style="padding-bottom:18px">
-      <h1>Connect an AI to the terminal</h1>
-      <p class="lede">
+    <PageHero
+      pill="AI · MACHINE ACCESS"
+      pillAccent="MCP + REST"
+      title="Connect an AI to the terminal"
+      heroClass="page-hero"
+      ariaLabelledby="aiHeroTitle"
+    >
+      <p class="saas-lede">
         The macro engine is exposed as a stateless <b>MCP over HTTP</b> server and a plain JSON API.
         No API key, CORS open. Point any cloud assistant at the MCP endpoint and it can read the
         operating manual, pull live CFTC positioning, and publish analysis back to the site.
       </p>
-      <div class="kicker">Machine access · MCP + REST</div>
       <div class="ai-badges">
         <span class="ai-badge">JSON-RPC 2.0</span>
         <span class="ai-badge">Stateless · no session</span>
         <span class="ai-badge">CORS *</span>
         <span class="ai-badge">17 tools</span>
       </div>
-    </section>
+      <div class="page-telemetry" aria-label="Machine access surface">
+        <div class="page-telemetry-cell">
+          <span class="k">Transport</span>
+          <span class="v">Streamable HTTP</span>
+          <span class="s">MCP over the bridge · POST /mcp</span>
+        </div>
+        <div class="page-telemetry-cell">
+          <span class="k">Auth</span>
+          <span class="v">None</span>
+          <span class="s">No API key · CORS open</span>
+        </div>
+        <div class="page-telemetry-cell">
+          <span class="k">Tools</span>
+          <span class="v">17</span>
+          <span class="s">Policy-driven · no session state</span>
+        </div>
+        <div class="page-telemetry-cell">
+          <span class="k">Scope</span>
+          <span class="v">Read-only</span>
+          <span class="s">COT, open interest, volume, series</span>
+        </div>
+      </div>
+    </PageHero>
 
     <section class="ai-section scroll-reveal" aria-labelledby="endpoints-title">
       <div class="ai-section-head">
@@ -212,15 +239,17 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
     .ai-page { padding-top: 32px; padding-bottom: 64px; }
     .ai-badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
     .ai-badge {
+      display: inline-flex; align-items: center; gap: 6px;
       font-family: var(--mono);
       font-size: 0.68rem;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--accent-warm);
-      border: 1px solid rgba(201, 162, 75, 0.35);
-      background: rgba(201, 162, 75, 0.07);
+      border: 1px solid rgba(124, 92, 255, 0.35);
+      background: rgba(124, 92, 255, 0.08);
       border-radius: 999px;
       padding: 5px 12px;
+      cursor: default;
     }
 
     .ai-section { margin-top: 34px; }
@@ -256,7 +285,7 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       border-radius: 12px;
       padding: 16px 18px;
     }
-    .ai-card-primary { border-color: rgba(226, 69, 108, 0.45); box-shadow: 0 0 0 1px rgba(226, 69, 108, 0.12) inset; }
+    .ai-card-primary { border-color: rgba(124, 92, 255, 0.45); box-shadow: 0 0 0 1px rgba(124, 92, 255, 0.12) inset; }
     .ai-label {
       font-family: var(--mono);
       font-size: 0.64rem;
@@ -274,8 +303,7 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       border-radius: 8px;
       padding: 10px 12px;
       word-break: break-all;
-    }
-    .ai-card code.inline { padding: 1px 5px; border-radius: 4px; }
+    }.ai-card code.inline { padding: 1px 5px; border-radius: 4px; }
     .ai-card-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .ai-copy {
       font-family: var(--mono);

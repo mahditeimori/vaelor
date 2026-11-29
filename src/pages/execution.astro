@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
 ---
 
 <BaseLayout
@@ -7,20 +8,44 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   description="Connect your own MetaTrader 5 terminal, backtest AI-authored strategies, measure their success rate and route orders from one desk."
 >
   <main class="shell ex scroll-reveal saas-page" dir="ltr" data-api="https://trading-llc-mcp.mahdi-t8256.workers.dev">
-    <section class="ex-hero">
-      <h1>Execution Desk</h1>
-      <p class="lede">
-        Bridge this website to <b>your own MetaTrader 5 terminal</b>. Backtest a strategy on your
-        broker's real history, measure its success rate, then open, manage and close positions from
-        here. The bridge runs on your machine and never custodies funds.
-      </p>
-      <div class="ex-kicker">Execution / MT5 · Section 5.0</div>
-      <div class="ex-badges">
-        <span class="badge ex-badge" id="modeBadge">MODE —</span>
-        <span class="badge ex-badge" id="tradeBadge">TRADING —</span>
-        <span class="badge ex-badge" id="cloudBadge">CLOUD —</span>
-        <a class="badge ex-badge warm" href="/downloads/vaelor-mt5-bridge.zip?v=1.3.2" download>Download bridge .zip</a>
-        <a class="badge ex-badge warm" href="/docs/09-mt5-execution">Setup manual</a>
+    <PageHero
+      pill="EXECUTION · MT5"
+      pillAccent="Section 5.0"
+      title="Execution Desk"
+      ledeHtml="Bridge this website to <b>your own MetaTrader 5 terminal</b>. Backtest a strategy on your broker's real history, measure its success rate, then open, manage and close positions from here. The bridge runs on your machine and never custodies funds."
+      heroClass="page-hero"
+      ariaLabelledby="exHeroTitle"
+    >
+      <div class="page-hero-actions">
+        <div class="ex-badges">
+          <span class="badge ex-badge" id="modeBadge">MODE —</span>
+          <span class="badge ex-badge" id="tradeBadge">TRADING —</span>
+          <span class="badge ex-badge" id="cloudBadge">CLOUD —</span>
+          <a class="badge ex-badge warm" href="/downloads/vaelor-mt5-bridge.zip?v=1.3.2" download>Download bridge .zip</a>
+          <a class="badge ex-badge warm" href="/docs/09-mt5-execution">Setup manual</a>
+        </div>
+      </div>
+      <div class="page-telemetry" aria-label="Execution desk areas">
+        <div class="page-telemetry-cell">
+          <span class="k">Connect</span>
+          <span class="v">Wizard</span>
+          <span class="s">Bridge steps · automatic pairing</span>
+        </div>
+        <div class="page-telemetry-cell">
+          <span class="k">Order ticket</span>
+          <span class="v">Route</span>
+          <span class="s">Risk checks before routing</span>
+        </div>
+        <div class="page-telemetry-cell">
+          <span class="k">Positions</span>
+          <span class="v">Manage</span>
+          <span class="s">Open · close · close-all</span>
+        </div>
+        <div class="page-telemetry-cell">
+          <span class="k">Backtest</span>
+          <span class="v">AI authored</span>
+          <span class="s">Evidence measured by bridge</span>
+        </div>
       </div>
 
       <div class="ex-quickbar" data-collapsible="ex-quickbar">
@@ -35,7 +60,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <a href="#signals" title="Signals"><i class="fa-solid fa-bell" aria-hidden="true"></i><span class="collapse-label">Signals</span></a>
         <a href="#audit" title="Audit"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span class="collapse-label">Audit</span></a>
       </div>
-    </section>
+    </PageHero>
 
     <!-- ---------------------------------------------------------------- status -->
     <section class="ex-statusbar" aria-live="polite">
@@ -249,8 +274,8 @@ Token : &lt;random string&gt;
         </div>
 
         <div class="ex-side" role="group" aria-label="Order side">
-          <button type="button" class="ex-side-btn buy active" id="sideBuy" data-side="buy">BUY</button>
-          <button type="button" class="ex-side-btn sell" id="sideSell" data-side="sell">SELL</button>
+          <button type="button" class="ex-side-btn buy active" id="sideBuy" data-side="buy" aria-pressed="true">BUY</button>
+          <button type="button" class="ex-side-btn sell" id="sideSell" data-side="sell" aria-pressed="false">SELL</button>
         </div>
 
         <div class="ex-grid-3">
@@ -892,17 +917,20 @@ def on_bar(ctx):
 
   <style is:global>
     .ex {
-      --ex-bg: #0b0709;
-      --ex-panel: #150f13;
-      --ex-inner: #0e0a0d;
-      --ex-border: #33222c;
-      --ex-border-soft: #21141c;
-      --ex-text: #efe8dd;
-      --ex-dim: #b6a99f;
-      --ex-faint: #7c6e6f;
-      --ex-green: #5bd4a0;
-      --ex-red: #e0656b;
-      --ex-gold: #c9a24b;
+      --ex-bg: #0A0A0F;
+      --ex-panel: #12121A;
+      --ex-inner: #0A0A0F;
+      --ex-border: #1F1F2A;
+      --ex-border-soft: #181824;
+      --ex-text: #FFFFFF;
+      --ex-dim: #9CA3AF;
+      --ex-faint: #6B7280;
+      --ex-accent: #7C5CFF;
+      --ex-accent-warm: #A78BFA;
+      --ex-accent-deep: #6D4AE0;
+      --ex-green: #3ED598;
+      --ex-red: #F0656F;
+      --ex-gold: #D9A13B;
       max-width: 1240px;
       padding-bottom: 64px;
     }
@@ -912,15 +940,15 @@ def on_bar(ctx):
       font-size: 0.7rem;
       letter-spacing: 0.16em;
       text-transform: uppercase;
-      color: var(--ex-gold);
+      color: var(--ex-accent);
       margin-bottom: 8px;
     }
     .ex-hero h1 { font-size: 2.4rem; margin-bottom: 12px; }
     .ex-hero .lede { max-width: 780px; color: var(--ex-dim); }
     .ex-badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 14px; }
-    .ex-badge { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.08em; }
-    .ex-badge.live { color: var(--ex-red); border-color: rgba(224, 101, 107, 0.5); }
-    .ex-badge.sim { color: var(--ex-gold); border-color: rgba(201, 162, 75, 0.45); }
+    .ex-badge { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.08em; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; cursor: default; }
+    .ex-badge.live { color: var(--ex-red); border-color: rgba(240, 101, 111, 0.5); }
+    .ex-badge.sim { color: var(--ex-accent-warm); border-color: rgba(167, 139, 250, 0.45); }
     .ex-badge.off { color: var(--ex-faint); }
     .ex-quickbar {
       display: flex; flex-wrap: wrap; gap: 6px;
@@ -951,9 +979,9 @@ def on_bar(ctx):
     .ex-status-sub { font-size: 0.82rem; color: var(--ex-dim); }
     .ex-status-right { display: flex; align-items: center; gap: 12px; }
     .ex-pulse { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
-    .ex-pulse-on { background: var(--ex-green); box-shadow: 0 0 12px rgba(91, 212, 160, 0.9); animation: exPulse 2s ease-in-out infinite; }
-    .ex-pulse-live { background: var(--ex-red); box-shadow: 0 0 12px rgba(224, 101, 107, 0.9); animation: exPulse 1.4s ease-in-out infinite; }
-    .ex-pulse-warn { background: var(--ex-gold); box-shadow: 0 0 10px rgba(201, 162, 75, 0.8); }
+    .ex-pulse-on { background: var(--ex-green); box-shadow: 0 0 12px rgba(62, 213, 152, 0.9); animation: exPulse 2s ease-in-out infinite; }
+    .ex-pulse-live { background: var(--ex-red); box-shadow: 0 0 12px rgba(240, 101, 111, 0.9); animation: exPulse 1.4s ease-in-out infinite; }
+    .ex-pulse-warn { background: var(--ex-gold); box-shadow: 0 0 10px rgba(124, 92, 255, 0.8); }
     .ex-pulse-off { background: var(--ex-faint); }
     @keyframes exPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(1.4); } }
 
@@ -971,9 +999,9 @@ def on_bar(ctx):
       color: var(--ex-dim); background: var(--ex-inner); border: 1px solid var(--ex-border);
       border-radius: 999px; padding: 4px 10px; white-space: nowrap;
     }
-    .ex-chip.ok { color: var(--ex-green); border-color: rgba(91, 212, 160, 0.4); }
-    .ex-chip.warn { color: var(--ex-gold); border-color: rgba(201, 162, 75, 0.4); }
-    .ex-chip.bad { color: var(--ex-red); border-color: rgba(224, 101, 107, 0.4); }
+    .ex-chip.ok { color: var(--ex-green); border-color: rgba(62, 213, 152, 0.4); }
+    .ex-chip.warn { color: var(--ex-gold); border-color: rgba(124, 92, 255, 0.4); }
+    .ex-chip.bad { color: var(--ex-red); border-color: rgba(240, 101, 111, 0.4); }
     .ex-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .ex-inline { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 0.7rem; color: var(--ex-faint); }
     .ex-inline input { width: 68px; padding: 5px 8px; }
@@ -988,39 +1016,39 @@ def on_bar(ctx):
     .ex-step p { font-size: 0.86rem; color: var(--ex-dim); margin-bottom: 10px; }
     .ex-step-num {
       position: absolute; top: 12px; right: 14px;
-      font-family: var(--mono); font-size: 1.5rem; color: rgba(201, 162, 75, 0.25); font-weight: 700;
+      font-family: var(--mono); font-size: 1.5rem; color: rgba(124, 92, 255, 0.25); font-weight: 700;
     }
     .ex-code {
-      background: #080506; border: 1px solid var(--ex-border-soft); border-radius: 8px;
+      background: #0A0A0F; border: 1px solid var(--ex-border-soft); border-radius: 8px;
       padding: 10px 12px; font-size: 0.74rem; color: var(--ex-dim); overflow-x: auto; margin: 0;
     }
     .ex-note {
       margin-top: 14px; padding: 12px 14px; border-left: 3px solid var(--ex-gold);
-      background: rgba(201, 162, 75, 0.06); border-radius: 0 8px 8px 0;
+      background: rgba(124, 92, 255, 0.06); border-radius: 0 8px 8px 0;
       font-size: 0.86rem; color: var(--ex-dim);
     }
     .ex-callout {
       margin-top: 14px; padding: 12px 14px; border-radius: 8px;
       font-size: 0.86rem; color: var(--ex-text);
     }
-    .ex-callout.warn { border: 1px solid rgba(201, 162, 75, 0.4); background: rgba(201, 162, 75, 0.08); }
-    .ex-callout.bad { border: 1px solid rgba(224, 101, 107, 0.4); background: rgba(224, 101, 107, 0.08); }
+    .ex-callout.warn { border: 1px solid rgba(124, 92, 255, 0.4); background: rgba(124, 92, 255, 0.08); }
+    .ex-callout.bad { border: 1px solid rgba(240, 101, 111, 0.4); background: rgba(240, 101, 111, 0.08); }
 
     .ex-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
     .ex-field label { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ex-faint); }
     .ex-field input, .ex-field select {
-      width: 100%; background: #080506; color: var(--ex-text);
+      width: 100%; background: #0A0A0F; color: var(--ex-text);
       border: 1px solid var(--ex-border); border-radius: 8px;
       padding: 9px 11px; font-family: var(--mono); font-size: 0.82rem;
     }
     .ex-field input:focus, .ex-field select:focus { outline: none; border-color: var(--ex-gold); }
-    .ex-field input::placeholder { color: #5c5052; }
-    .ex-field select option { background: #0a0d13; }
+    .ex-field input::placeholder { color: #6B7280; }
+    .ex-field select option { background: #12121A; }
 
     /* Combobox chip input for broker symbols */
     .ex-chipbox {
       display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
-      width: 100%; background: #080506; border: 1px solid var(--ex-border);
+      width: 100%; background: #0A0A0F; border: 1px solid var(--ex-border);
       border-radius: 8px; padding: 7px 9px; cursor: text;
     }
     .ex-chipbox:focus-within { border-color: var(--ex-gold); }
@@ -1033,7 +1061,7 @@ def on_bar(ctx):
     .ex-symbol-chip {
       display: inline-flex; align-items: center; gap: 5px;
       font-family: var(--mono); font-size: 0.71rem; color: var(--ex-gold);
-      border: 1px solid rgba(214, 178, 94, 0.35); background: rgba(214, 178, 94, 0.08);
+      border: 1px solid rgba(124, 92, 255, 0.35); background: rgba(124, 92, 255, 0.08);
       border-radius: 999px; padding: 2px 4px 2px 9px; white-space: nowrap;
     }
     .ex-symbol-chip button {
@@ -1048,11 +1076,11 @@ def on_bar(ctx):
     .ex-symbol-chip button:hover { color: #0b0b0b; background: var(--ex-gold); }
     .ex-symbol-chip button:focus-visible { opacity: 1; outline: 1px solid var(--ex-gold); }
     .ex-chipbox-empty {
-      font-family: var(--mono); font-size: 0.68rem; color: #5c5052; padding: 3px 2px;
+      font-family: var(--mono); font-size: 0.68rem; color: #6B7280; padding: 3px 2px;
     }
     .ex-symbol-list {
       max-height: 216px; overflow-y: auto; border: 1px solid var(--ex-border-soft);
-      border-radius: 8px; background: #080506; margin-top: 6px;
+      border-radius: 8px; background: #0A0A0F; margin-top: 6px;
     }
     .ex-symbol-list:empty { display: none; }
     .ex-symbol-row {
@@ -1063,7 +1091,7 @@ def on_bar(ctx):
     }
     .ex-symbol-row:last-child { border-bottom: none; }
     .ex-symbol-row:hover, .ex-symbol-row:focus-visible { background: rgba(214,178,94,0.08); color: var(--ex-text); outline: none; }
-    .ex-symbol-row.is-added { color: #5f6f5f; text-decoration: line-through; cursor: default; }
+    .ex-symbol-row.is-added { color: #6B7280; text-decoration: line-through; cursor: default; }
     .ex-symbol-row .sym-name { color: var(--ex-text); min-width: 96px; }
     .ex-symbol-row.is-added .sym-name { color: inherit; }
     .ex-symbol-row .sym-desc { font-size: 0.66rem; color: var(--ex-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1081,10 +1109,10 @@ def on_bar(ctx):
     }
     .ex-btn:hover { border-color: var(--ex-gold); transform: translateY(-1px); }
     .ex-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
-    .ex-btn.primary { background: linear-gradient(135deg, #e2456c, #7c0f2e); border-color: transparent; font-weight: 700; }
-    .ex-btn.primary:hover { box-shadow: 0 8px 24px rgba(178, 23, 63, 0.45); }
-    .ex-btn.danger { border-color: rgba(224, 101, 107, 0.5); color: #ffb3b6; }
-    .ex-btn.danger:hover { background: rgba(224, 101, 107, 0.12); }
+    .ex-btn.primary { background: linear-gradient(135deg, #7C5CFF, #6D4AE0); border-color: transparent; font-weight: 700; }
+    .ex-btn.primary:hover { box-shadow: 0 8px 24px rgba(124, 92, 255, 0.45); }
+    .ex-btn.danger { border-color: rgba(240, 101, 111, 0.5); color: #ffb3b6; }
+    .ex-btn.danger:hover { background: rgba(240, 101, 111, 0.12); }
     .ex-btn.ghost { background: transparent; }
     .ex-btn.small { padding: 4px 9px; font-size: 0.68rem; }
     .ex-btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
@@ -1109,14 +1137,14 @@ def on_bar(ctx):
     .ex-strat-add-actions { margin-top: 0; margin-bottom: 10px; }
     .ex-drop {
       margin: 12px 0; padding: 16px; border-radius: 10px; cursor: pointer;
-      border: 1px dashed rgba(201, 162, 75, 0.4);
-      background: rgba(201, 162, 75, 0.04);
+      border: 1px dashed rgba(124, 92, 255, 0.4);
+      background: rgba(124, 92, 255, 0.04);
       transition: border-color 0.15s ease, background 0.15s ease;
     }
     .ex-drop:hover { border-color: var(--ex-gold); }
     .ex-drop.dragging {
-      border-color: var(--ex-gold); background: rgba(201, 162, 75, 0.12);
-      box-shadow: inset 0 0 0 1px rgba(201, 162, 75, 0.35);
+      border-color: var(--ex-gold); background: rgba(124, 92, 255, 0.12);
+      box-shadow: inset 0 0 0 1px rgba(124, 92, 255, 0.35);
     }
     .ex-drop-inner { display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; }
     .ex-drop-inner b { font-size: 0.86rem; letter-spacing: 0.02em; }
@@ -1154,8 +1182,8 @@ def on_bar(ctx):
       padding: 11px; border-radius: 8px; cursor: pointer;
       background: var(--ex-inner); color: var(--ex-dim); border: 1px solid var(--ex-border);
     }
-    .ex-side-btn.buy.active { background: rgba(91, 212, 160, 0.15); color: var(--ex-green); border-color: rgba(91, 212, 160, 0.6); }
-    .ex-side-btn.sell.active { background: rgba(224, 101, 107, 0.15); color: var(--ex-red); border-color: rgba(224, 101, 107, 0.6); }
+    .ex-side-btn.buy.active { background: rgba(62, 213, 152, 0.15); color: var(--ex-green); border-color: rgba(62, 213, 152, 0.6); }
+    .ex-side-btn.sell.active { background: rgba(240, 101, 111, 0.15); color: var(--ex-red); border-color: rgba(240, 101, 111, 0.6); }
 
     .ex-acct-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--ex-border-soft); border: 1px solid var(--ex-border-soft); border-radius: 8px; overflow: hidden; }
     .ex-acct-cell { background: var(--ex-inner); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
@@ -1192,11 +1220,11 @@ def on_bar(ctx):
       letter-spacing: 0.06em; padding: 2px 7px; border-radius: 999px;
       border: 1px solid var(--ex-border); color: var(--ex-dim); white-space: nowrap;
     }
-    .ex-tag.ok { color: var(--ex-green); border-color: rgba(91, 212, 160, 0.4); }
-    .ex-tag.warn { color: var(--ex-gold); border-color: rgba(201, 162, 75, 0.4); }
-    .ex-tag.bad { color: var(--ex-red); border-color: rgba(224, 101, 107, 0.4); }
+    .ex-tag.ok { color: var(--ex-green); border-color: rgba(62, 213, 152, 0.4); }
+    .ex-tag.warn { color: var(--ex-gold); border-color: rgba(124, 92, 255, 0.4); }
+    .ex-tag.bad { color: var(--ex-red); border-color: rgba(240, 101, 111, 0.4); }
     .ex-warn { color: var(--ex-gold); }
-    .ex-edit-row td { background: rgba(201, 162, 75, 0.04); }
+    .ex-edit-row td { background: rgba(124, 92, 255, 0.04); }
     .ex-edit-grid { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
     .ex-edit-grid .ex-field { margin: 0; min-width: 90px; }
     .ex-toggle { display: inline-flex; align-items: center; justify-content: center; }
@@ -1232,11 +1260,11 @@ def on_bar(ctx):
     .ex-toast {
       position: fixed; right: 20px; bottom: 20px; z-index: 80;
       max-width: 380px; padding: 12px 16px; border-radius: 10px;
-      background: #1b1218; border: 1px solid var(--ex-border);
+      background: #12121A; border: 1px solid var(--ex-border);
       color: var(--ex-text); font-size: 0.84rem; box-shadow: 0 16px 50px rgba(0, 0, 0, 0.55);
     }
-    .ex-toast.ok { border-color: rgba(91, 212, 160, 0.5); }
-    .ex-toast.bad { border-color: rgba(224, 101, 107, 0.55); }
+    .ex-toast.ok { border-color: rgba(62, 213, 152, 0.5); }
+    .ex-toast.bad { border-color: rgba(240, 101, 111, 0.55); }
 
     @media (max-width: 720px) {
       .ex-hero h1 { font-size: 1.9rem; }

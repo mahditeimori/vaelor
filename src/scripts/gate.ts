@@ -138,7 +138,7 @@ function applySectionGates(): void {
     btn.textContent = signedIn ? 'Upgrade membership' : 'Sign in to continue';
     btn.style.cssText =
       'margin-top:4px;padding:10px 18px;border-radius:10px;border:none;cursor:pointer;' +
-      'background:linear-gradient(135deg,#e11d48,#be185d);color:#fff;font-size:12px;font-weight:600';
+      'background:linear-gradient(135deg,#7C5CFF,#6D4AE0);color:#fff;font-size:12px;font-weight:600';
     btn.addEventListener('click', () => {
       if (!signedIn) {
         location.href = '/login.html';

@@ -221,7 +221,9 @@ function tvStudies(): Array<{ id: string; inputs?: Record<string, number> }> {
 
 function syncEngineButtons(): void {
   document.querySelectorAll<HTMLButtonElement>('#engineBtns button').forEach((b) => {
-    b.classList.toggle('active', b.dataset.engine === chartEngine);
+    const on = b.dataset.engine === chartEngine;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   syncEngineControls();
 }
@@ -1118,7 +1120,11 @@ export function initTerminal(): void {
     $('chartTypeBtns').querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
       b.addEventListener('click', () => {
         chartType = b.dataset.type ?? '1';
-        document.querySelectorAll('#chartTypeBtns button').forEach((x) => x.classList.toggle('active', x === b));
+        document.querySelectorAll('#chartTypeBtns button').forEach((x) => {
+          const on = x === b;
+          x.classList.toggle('active', on);
+          x.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
         if (chartEngine === 'tradingview') {
           renderTradingView();
         } else if (chartEngine === 'fallback') {
@@ -1134,7 +1140,11 @@ export function initTerminal(): void {
     $('timeframeBtns').querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
       b.addEventListener('click', () => {
         timeframe = b.dataset.tf ?? '15';
-        document.querySelectorAll('#timeframeBtns button').forEach((x) => x.classList.toggle('active', x === b));
+        document.querySelectorAll('#timeframeBtns button').forEach((x) => {
+          const on = x === b;
+          x.classList.toggle('active', on);
+          x.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
         if (chartEngine === 'tradingview') {
           renderTradingView();
         } else if (chartEngine === 'fallback') {

@@ -59,7 +59,9 @@
   text-decoration: none;
 }
 .saas-pill:hover { border-color: var(--saas-accent); color: var(--saas-text); text-decoration: none; }
-.saas-pill .saas-pill-accent { color: var(--saas-gold); }
+.saas-pill:focus-visible { outline: 2px solid var(--saas-accent); outline-offset: 2px; }
+.saas-pill:active { transform: translateY(1px); }
+.saas-pill-accent { color: var(--saas-gold); }
 
 .saas-h1 {
   font-family: var(--sans);
@@ -222,3 +224,133 @@
 .saas-nav .nav-center { justify-content: center; }
 .saas-nav .nav-actions { justify-content: flex-end; }
 @media (max-width: 980px) { .saas-nav { grid-template-columns: 1fr auto; } .saas-nav .nav-center { display: none; } }
+
+/* ===================== Sub-page chrome (SaasUI) ===================== */
+
+/* Shared token overrides for every page running on the SaasUI background. */
+.saas-page {
+  --bg: #0A0A0F;
+  --bg-raise: #12121A;
+  --bg-panel: #12121A;
+  --bg-inner: #0A0A0F;
+  --border: #1F1F2A;
+  --border-soft: #181824;
+  --text: #FFFFFF;
+  --text-dim: #9CA3AF;
+  --text-faint: #6B7280;
+  --bone: #FFFFFF;
+  --cherry: #6D4AE0;
+  --cherry-deep: #4C2FA8;
+  --cherry-bright: #7C5CFF;
+  --accent: #7C5CFF;
+  --accent-dim: #6D4AE0;
+  --accent-warm: #A78BFA;
+  --gold: #A78BFA;
+  --gold-soft: #7C5CFF;
+  --positive: #3ED598;
+  --negative: #F0656F;
+  --watch: #D9A13B;
+}
+
+/* Wider content column for data-dense sub-pages. */
+.shell.saas-page { max-width: var(--saas-container); }
+.shell-narrow.saas-page { max-width: 920px; }
+
+/* Centered hero used by every sub-page (OVERVIEW hierarchy). */
+.page-hero {
+  max-width: 1080px;
+  padding-top: clamp(40px, 6vw, 72px);
+  gap: 16px;
+}
+.page-hero .saas-hero::before { inset: -10% 0 auto 0; height: 420px; }
+.page-hero .saas-h1 { font-size: clamp(2.05rem, 4.2vw, 3.4rem); }
+.page-hero .saas-lede { max-width: 68ch; font-size: clamp(0.98rem, 1.15vw, 1.1rem); }
+.page-hero .page-hero-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 2px; }
+.page-hero .page-hero-note { margin: 0; max-width: 72ch; text-align: center; font-family: var(--mono); font-size: 0.72rem; color: var(--saas-faint); line-height: 1.7; }
+.page-hero .page-hero-divider { width: 100%; height: 1px; background: var(--saas-border); border: 0; margin: 10px 0 0; }
+
+/* Hero telemetry / status row — clean grid of key facts. */
+.page-telemetry {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+  text-align: left;
+}
+.page-telemetry-cell {
+  border: 1px solid var(--saas-border);
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: var(--saas-radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.page-telemetry-cell .k { font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--saas-faint); }
+.page-telemetry-cell .v { font-family: var(--mono); font-size: 0.95rem; font-weight: 600; color: var(--saas-text); overflow-wrap: anywhere; }
+.page-telemetry-cell .s { font-size: 0.68rem; color: var(--saas-muted); line-height: 1.45; }
+
+/* Read-only status pill used inside heroes. */
+.page-status {
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 7px 15px; border-radius: var(--saas-radius-pill);
+  border: 1px solid var(--saas-border-strong); background: rgba(255, 255, 255, 0.02);
+  font-family: var(--mono); font-size: 0.72rem; color: var(--saas-muted);
+}
+.page-status-dot { width: 8px; height: 8px; border-radius: 50%; background: #3ED598; box-shadow: 0 0 10px rgba(62, 213, 152, 0.85); }
+.page-status-label { color: var(--saas-text); }
+
+/* Static, non-interactive metadata badge. */
+.ui-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: var(--saas-radius-pill);
+  border: 1px solid var(--saas-border-strong); background: rgba(124, 92, 255, 0.07);
+  color: var(--saas-muted); font-family: var(--mono); font-size: 0.66rem;
+  letter-spacing: 0.06em; text-transform: uppercase; cursor: default; white-space: nowrap;
+}
+.ui-badge-ok { color: var(--saas-positive); border-color: rgba(62, 213, 152, 0.4); background: rgba(62, 213, 152, 0.08); }
+.ui-badge-warn { color: var(--saas-watch); border-color: rgba(217, 161, 59, 0.45); background: rgba(217, 161, 59, 0.08); }
+
+/* Accessible segmented control → real buttons + aria-pressed. */
+.ui-seg { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: var(--saas-radius-pill); border: 1px solid var(--saas-border-strong); background: rgba(255, 255, 255, 0.03); flex-wrap: wrap; }
+.ui-seg-btn {
+  appearance: none; -webkit-appearance: none;
+  border: 1px solid transparent; background: transparent; color: var(--saas-muted);
+  border-radius: var(--saas-radius-pill);
+  padding: 7px 15px; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.04em;
+  cursor: pointer; white-space: nowrap;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ui-seg-btn:hover { color: var(--saas-text); background: rgba(124, 92, 255, 0.12); }
+.ui-seg-btn[aria-pressed="true"],
+.ui-seg-btn.is-active {
+  color: #fff; background: var(--saas-accent); border-color: transparent;
+  box-shadow: 0 8px 22px -8px rgba(124, 92, 255, 0.85);
+}
+.ui-seg-btn:focus-visible { outline: 2px solid var(--saas-accent-2); outline-offset: 2px; }
+.ui-seg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Nav: clean single row, no wrap. */
+.saas-nav .nav-features { flex-wrap: nowrap; overflow: hidden; }
+.saas-nav .nav-actions { gap: 12px; }
+
+/* Shared small action buttons on sub-pages (legacy .o-btn had no base style). */
+.saas-page .o-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 36px; padding: 0 14px; border-radius: 10px;
+  font-family: var(--mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.05em;
+  color: var(--saas-text); background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--saas-border-strong); cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.saas-page .o-btn:hover { color: #fff; border-color: var(--saas-accent); background: rgba(124, 92, 255, 0.12); transform: translateY(-1px); }
+.saas-page .o-btn:focus-visible,
+.saas-page .o-gate-form button:focus-visible { outline: 2px solid var(--saas-accent); outline-offset: 2px; }
+.saas-page .o-btn.o-btn-sm { min-height: 32px; padding: 0 12px; font-size: 0.68rem; }
+.saas-page .o-gate-form button {
+  background: linear-gradient(135deg, var(--saas-accent), #6D4AE0);
+  border: 1px solid rgba(124, 92, 255, 0.45); color: #fff;
+  box-shadow: 0 8px 22px rgba(124, 92, 255, 0.25);
+}

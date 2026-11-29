@@ -942,8 +942,14 @@ function setSide(side: 'buy' | 'sell'): void {
   orderSide = side;
   const buy = el('sideBuy');
   const sell = el('sideSell');
-  if (buy) buy.classList.toggle('active', side === 'buy');
-  if (sell) sell.classList.toggle('active', side === 'sell');
+  if (buy) {
+    buy.classList.toggle('active', side === 'buy');
+    buy.setAttribute('aria-pressed', side === 'buy' ? 'true' : 'false');
+  }
+  if (sell) {
+    sell.classList.toggle('active', side === 'sell');
+    sell.setAttribute('aria-pressed', side === 'sell' ? 'true' : 'false');
+  }
 }
 
 async function placeOrder(): Promise<void> {

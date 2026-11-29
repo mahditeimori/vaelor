@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
 ---
 
 <BaseLayout
@@ -7,6 +8,54 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   description="Live price action, CFTC COT positioning, futures volume and open interest — automated institutional macro hub."
 >
   <main id="institutional-chart-section" class="term-root scroll-reveal saas-page" dir="ltr" data-api="https://trading-llc-mcp.mahdi-t8256.workers.dev">
+    <PageHero
+      pill="TERMINAL · MARKET STRUCTURE"
+      pillAccent="Live stream"
+      title="Institutional Market Structure & Macro Terminal"
+      lede="Live price action, CFTC COT positioning, futures volume and open interest — automated institutional macro hub."
+      heroClass="page-hero"
+      primaryLabel="Open live chart"
+      primaryHref="#live-chart"
+      secondaryLabel="Macro & COT"
+      secondaryHref="#macro-hub"
+      ariaLabelledby="termHeroTitle"
+    >
+      <div class="page-hero-actions">
+        <span class="page-status">
+          <span class="pulse-wrap" id="pulseWrap">
+            <span class="pulse-dot pulse-connecting" id="pulseDot" aria-hidden="true"></span>
+            <span class="pulse-label" id="pulseLabel">CONNECTING STREAM…</span>
+          </span>
+        </span>
+        <span class="page-status">
+          <span class="page-status-dot" style="background:#D9A13B; box-shadow:0 0 10px rgba(217, 161, 59, 0.8);" aria-hidden="true"></span>
+          <span class="page-status-label" id="syncBadge">Last automated CFTC &amp; CME sync: awaiting first bootstrap…</span>
+        </span>
+      </div>
+      <div class="page-telemetry" aria-label="Terminal data coverage">
+        <div class="page-telemetry-cell">
+          <span class="k">Price feed</span>
+          <span class="v">TradingView</span>
+          <span class="s">Candles · bars · line</span>
+        </div>
+        <div class="page-telemetry-cell">
+          <span class="k">Positioning</span>
+          <span class="v">CFTC COT</span>
+          <span class="s">Commercial vs speculative</span>
+        </div>
+        <div class="page-telemetry-cell">
+          <span class="k">Open interest</span>
+          <span class="v">CME futures</span>
+          <span class="s">Weekly contract totals</span>
+        </div>
+        <div class="page-telemetry-cell">
+          <span class="k">Coverage</span>
+          <span class="v">7 instruments</span>
+          <span class="s">Gold · Silver · DXY · index</span>
+        </div>
+      </div>
+    </PageHero>
+
     <!-- ============ Quick access bar (sticky) ============ -->
     <div class="term-quickbar" id="termQuickbar" data-collapsible="term-quickbar">
       <div class="tq-left">
@@ -29,22 +78,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       </div>
     </div>
 
-    <!-- ============ Section 1 · Top status header ============ -->
-    <header class="term-status" aria-label="Terminal status">
-      <div class="ts-left">
-        <div class="ts-titleline">
-          <span class="pulse-wrap" id="pulseWrap">
-            <span class="pulse-dot pulse-connecting" id="pulseDot" aria-hidden="true"></span>
-            <span class="pulse-label" id="pulseLabel">CONNECTING STREAM…</span>
-          </span>
-          <h1 class="ts-title">INSTITUTIONAL MARKET STRUCTURE &amp; MACRO TERMINAL</h1>
-        </div>
-        <div class="ts-sync" id="syncBadge">
-          Last automated CFTC &amp; CME sync: awaiting first bootstrap…
-        </div>
-      </div>
-    </header>
-
     <!-- ============ Section 2 · Live price panel ============ -->
     <section class="term-panel scroll-reveal" id="live-chart" aria-labelledby="live-title">
       <div class="panel-head-row">
@@ -57,21 +90,21 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <div class="ctl-block">
             <div class="ctl-label">Chart type</div>
             <div class="ctl-group" id="chartTypeBtns" role="group" aria-label="Chart type">
-              <button type="button" data-type="1" class="active">Candlestick</button>
-              <button type="button" data-type="0">Bar (OHLC)</button>
-              <button type="button" data-type="2">Line</button>
+              <button type="button" data-type="1" class="active" aria-pressed="true">Candlestick</button>
+              <button type="button" data-type="0" aria-pressed="false">Bar (OHLC)</button>
+              <button type="button" data-type="2" aria-pressed="false">Line</button>
             </div>
           </div>
           <div class="ctl-block">
             <div class="ctl-label">Timeframe</div>
             <div class="ctl-group" id="timeframeBtns" role="group" aria-label="Timeframe">
-              <button type="button" data-tf="1">1m</button>
-              <button type="button" data-tf="5">5m</button>
-              <button type="button" data-tf="15" class="active">15m</button>
-              <button type="button" data-tf="60">1H</button>
-              <button type="button" data-tf="240">4H</button>
-              <button type="button" data-tf="D">1D</button>
-              <button type="button" data-tf="W">1W</button>
+              <button type="button" data-tf="1" aria-pressed="false">1m</button>
+              <button type="button" data-tf="5" aria-pressed="false">5m</button>
+              <button type="button" data-tf="15" class="active" aria-pressed="true">15m</button>
+              <button type="button" data-tf="60" aria-pressed="false">1H</button>
+              <button type="button" data-tf="240" aria-pressed="false">4H</button>
+              <button type="button" data-tf="D" aria-pressed="false">1D</button>
+              <button type="button" data-tf="W" aria-pressed="false">1W</button>
             </div>
           </div>
           <div class="ctl-block">
@@ -105,8 +138,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <div class="ctl-block">
             <div class="ctl-label">Chart engine</div>
             <div class="ctl-group" id="engineBtns" role="group" aria-label="Chart engine">
-              <button type="button" data-engine="tradingview" class="active">TradingView</button>
-              <button type="button" data-engine="fallback">Basic</button>
+              <button type="button" data-engine="tradingview" class="active" aria-pressed="true">TradingView</button>
+              <button type="button" data-engine="fallback" aria-pressed="false">Basic</button>
             </div>
           </div>
         </div>
@@ -198,7 +231,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </div>
         <div class="panel-foot">
           Weekly front-contract futures price, CFTC commercial and large-speculator net positioning, and
-          futures open interest in three linked panes. Rendered from the live CFTC/CME feed by this site —
+          futures open interest in three linked panes. Rendered from the live CFTC/CME feed by this site 
           no external TradingView library is required, so the tab works on any network.
         </div>
       </div>
@@ -225,18 +258,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <style>
     /* Scoped institutional palette for the terminal (per architecture spec). */
     .term-root {
-      --tbg: #0b0e14;
-      --tpanel: #151921;
-      --tpanel-raise: #1a2029;
-      --tborder: #262c36;
-      --tborder-soft: #1d232d;
+      --tbg: #0A0A0F;
+      --tpanel: #12121A;
+      --tpanel-raise: #181824;
+      --tborder: #1F1F2A;
+      --tborder-soft: #181824;
       --ttxt: #e6e8ec;
       --tdim: #8b93a1;
       --tfaint: #5a6270;
-      --tacc: #e2456c;
-      --tgold: #c9a24b;
-      --tgreen: #3dd68c;
-      --tred: #e0656b;
+      --tacc: #7C5CFF;
+      --tgold: #A78BFA;
+      --tgreen: #3ED598;
+      --tred: #F0656F;
       background: var(--tbg);
       color: var(--ttxt);
       max-width: 1440px;
@@ -293,9 +326,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       transition: color 0.15s, border-color 0.15s, background 0.15s;
     }
     .tq-link:hover { color: var(--ttxt); border-color: var(--tacc); text-decoration: none; }
-    .tq-link-ai { color: var(--tgold); border-color: rgba(201, 162, 75, 0.4); }
+    .tq-link-ai { color: var(--tgold); border-color: rgba(124, 92, 255, 0.4); }
     .tq-link i { width: 16px; text-align: center; }
-    .tq-collapse-toggle { width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 9px; border: 1px solid var(--tborder); background: rgba(226, 69, 108, 0.07); color: var(--tdim); }
+    .tq-collapse-toggle { width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 9px; border: 1px solid var(--tborder); background: rgba(124, 92, 255, 0.07); color: var(--tdim); }
     .tq-collapse-toggle:hover, .tq-collapse-toggle:focus-visible { color: var(--tacc); border-color: var(--tacc); outline: none; }
     .term-quickbar.is-collapsed { padding: 8px 12px; }
     .term-quickbar.is-collapsed .tq-link { padding: 7px 10px; }
@@ -312,7 +345,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
     /* The professional asset pill (Basic engine only). */
     .tq-instrument .asset-select {
-      background: #0a0d13;
+      background: #12121A;
       border: 1px solid var(--tborder);
       border-radius: 10px;
       color: var(--ttxt);
@@ -326,7 +359,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     .tq-instrument .asset-select-wrap::after { right: 15px; color: var(--tdim); font-size: 0.7rem; }
     .tq-instrument .asset-select:hover,
     .tq-instrument .asset-select:focus { border-color: var(--tacc); }
-    .tq-instrument .asset-select option { background: #0a0d13; color: var(--ttxt); }
+    .tq-instrument .asset-select option { background: #12121A; color: var(--ttxt); }
 
     /* Deep-link targets clear the sticky header + quick bar. */
     #live-chart, #macro-hub, #cross-asset { scroll-margin-top: calc(var(--header-h) + 86px); }
@@ -358,9 +391,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       width: 10px; height: 10px; border-radius: 50%;
       display: inline-block; flex: 0 0 auto;
     }
-    .pulse-connecting { background: var(--tgold); box-shadow: 0 0 10px rgba(201, 162, 75, 0.8); animation: pulseBreathe 1.4s ease-in-out infinite; }
-    .pulse-live { background: var(--tgreen); box-shadow: 0 0 12px rgba(61, 214, 140, 0.9); animation: pulseBreathe 2s ease-in-out infinite; }
-    .pulse-dead { background: var(--tred); box-shadow: 0 0 10px rgba(224, 101, 107, 0.8); animation: none; }
+    .pulse-connecting { background: var(--tgold); box-shadow: 0 0 10px rgba(124, 92, 255, 0.8); animation: pulseBreathe 1.4s ease-in-out infinite; }
+    .pulse-live { background: var(--tgreen); box-shadow: 0 0 12px rgba(62, 213, 152, 0.9); animation: pulseBreathe 2s ease-in-out infinite; }
+    .pulse-dead { background: var(--tred); box-shadow: 0 0 10px rgba(240, 101, 111, 0.8); animation: none; }
     @keyframes pulseBreathe {
       0%, 100% { transform: scale(1); opacity: 1; }
       50% { transform: scale(1.45); opacity: 0.65; }
@@ -384,7 +417,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     .asset-pill:hover { color: var(--ttxt); border-color: var(--tacc); }
     .asset-pill.active {
       color: #fff;
-      background: linear-gradient(135deg, #e2456c, #b0173f);
+      background: linear-gradient(135deg, #7C5CFF, #6D4AE0);
       border-color: transparent;
     }
 
@@ -454,7 +487,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     .ctl-group button:last-child { border-right: none; }
     .ctl-group button:hover { color: var(--ttxt); }
     .ctl-group button.active {
-      background: linear-gradient(135deg, #e2456c, #b0173f);
+      background: linear-gradient(135deg, #7C5CFF, #6D4AE0);
       color: #fff;
       font-weight: 700;
     }
@@ -487,8 +520,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       outline: none;
     }
     .asset-select:hover { border-color: var(--tacc); }
-    .asset-select:focus { border-color: var(--tacc); box-shadow: 0 0 0 2px rgba(226, 69, 108, 0.25); }
-    .asset-select option { background: #151921; color: var(--ttxt); }
+    .asset-select:focus { border-color: var(--tacc); box-shadow: 0 0 0 2px rgba(124, 92, 255, 0.25); }
+    .asset-select option { background: #12121A; color: var(--ttxt); }
 
     .tv-select {
       font-family: var(--mono);
@@ -507,7 +540,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
     .tv-select:hover:enabled, .tv-select:focus:enabled { border-color: var(--tacc); }
     .tv-select:disabled { opacity: 0.4; cursor: not-allowed; }
-    .tv-select option { background: #151921; color: var(--ttxt); }
+    .tv-select option { background: #12121A; color: var(--ttxt); }
 
     /* ---------- TV chart ---------- */
     .tv-wrap { position: relative; height: 560px; border-top: 1px solid var(--tborder-soft); background: var(--tbg); }

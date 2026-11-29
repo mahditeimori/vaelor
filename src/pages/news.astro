@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
 
 const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
 ---
@@ -10,40 +11,37 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
 >
   <main class="shell nw-page scroll-reveal saas-page" id="newsPage" dir="ltr">
     <!-- ================= LOGO LOCKUP + HERO ================= -->
-    <section class="hero scroll-reveal nw-hero-ltr" style="padding-bottom:6px" aria-labelledby="newsHeroTitle" dir="ltr">
-      <h1 id="newsHeroTitle">News That Moves Markets</h1>
-      <p class="lede">
-        High-impact and medium-impact economic releases for <b>USD</b>, <b>EUR</b>, <b>GBP</b>,
-        <b>DXY</b> and <b>Gold</b> — every event in <b>Tehran (IRST)</b> or <b>New York (EST/EDT)</b> time,
-        on the <b>Gregorian</b> or <b>Solar Hijri</b> calendar, plus a rule-based pre-release
-        engine that calls the USD direction before the number drops.
-      </p>
+    <PageHero
+      pill="NEWS · MACRO CALENDAR"
+      pillAccent="Weekly outlook"
+      title="News That Moves Markets"
+      ledeHtml="High-impact and medium-impact economic releases for <b>USD</b>, <b>EUR</b>, <b>GBP</b>, <b>DXY</b> and <b>Gold</b> — every event in <b>Tehran (IRST)</b> or <b>New York (EST/EDT)</b> time, on the <b>Gregorian</b> or <b>Solar Hijri</b> calendar, plus a rule-based pre-release engine that calls the USD direction before the number drops."
+      heroClass="page-hero"
+      ariaLabelledby="newsHeroTitle"
+    >
       <div class="nw-clockbox">
         <div class="nw-clock"><label>TEHRAN · ASIA/TEHRAN</label><strong id="tehranClock">--:--:--</strong></div>
         <div class="nw-clock"><label>NEW YORK · AMERICA/NEW_YORK</label><strong id="nyClock">--:--:--</strong></div>
       </div>
 
-      <div class="kicker" style="margin-top:2px">Macro event monitor · weekly outlook</div>
-
-      <!-- global mutually exclusive toggles -->
-      <div class="nw-togglebar" role="toolbar" aria-label="Display preferences">
+      <div class="nw-togglebar" role="group" aria-label="Display preferences">
         <div class="nw-toggle-group">
           <span class="nw-toggle-label" id="calendarToggleLabel">Calendar</span>
-          <div class="nw-seg" role="radiogroup" aria-labelledby="calendarToggleLabel">
-            <button type="button" role="radio" aria-checked="true" data-calendar="gregorian" data-option="gregorian" class="is-active">Gregorian</button>
-            <button type="button" role="radio" aria-checked="false" data-calendar="jalali" data-option="jalali">Solar Hijri · Jalali</button>
+          <div class="nw-seg" role="group" aria-labelledby="calendarToggleLabel">
+            <button type="button" data-calendar="gregorian" data-option="gregorian" class="is-active" aria-pressed="true">Gregorian</button>
+            <button type="button" data-calendar="jalali" data-option="jalali" aria-pressed="false">Solar Hijri · Jalali</button>
           </div>
         </div>
         <div class="nw-toggle-group">
           <span class="nw-toggle-label" id="tzToggleLabel">Timezone</span>
-          <div class="nw-seg" role="radiogroup" aria-labelledby="tzToggleLabel">
-            <button type="button" role="radio" aria-checked="true" data-tz="Asia/Tehran" data-option="Asia/Tehran" class="is-active">Tehran · IRST</button>
-            <button type="button" role="radio" aria-checked="false" data-tz="America/New_York" data-option="America/New_York">New York · EST/EDT</button>
+          <div class="nw-seg" role="group" aria-labelledby="tzToggleLabel">
+            <button type="button" data-tz="Asia/Tehran" data-option="Asia/Tehran" class="is-active" aria-pressed="true">Tehran · IRST</button>
+            <button type="button" data-tz="America/New_York" data-option="America/New_York" aria-pressed="false">New York · EST/EDT</button>
           </div>
         </div>
         <p class="nw-toggle-note">Both toggles re-render every date, time and day group on this page instantly.</p>
       </div>
-    </section>
+    </PageHero>
 
     <!-- ================= STATS ================= -->
     <section class="nw-stats scroll-reveal" aria-label="Week statistics">
@@ -238,57 +236,82 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       text-transform: uppercase;
       color: var(--text-faint);
      }#newsPage /* clocks */
-    .nw-clockbox {  display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap;  }#newsPage .nw-clockbox { direction: ltr; writing-mode: horizontal-tb; }#newsPage .nw-hero-ltr { direction: ltr; writing-mode: horizontal-tb; text-align: start; }#newsPage .nw-clock { 
-      background: var(--bg-panel);
+    .nw-clockbox {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+      direction: ltr;
+      writing-mode: horizontal-tb;
+    }
+    #newsPage .nw-hero-ltr {
+      direction: ltr;
+      writing-mode: horizontal-tb;
+      text-align: center;
+    }
+    #newsPage .nw-clock {
+      background: rgba(255, 255, 255, 0.02);
       border: 1px solid var(--border-soft);
       border-radius: 12px;
       padding: 12px 16px;
       min-width: 180px;
-     }#newsPage .nw-clock label { 
+    }
+    #newsPage .nw-clock label {
       display: block;
       font-family: var(--mono);
       font-size: 0.6rem;
       letter-spacing: 0.14em;
       color: var(--text-faint);
-     }#newsPage .nw-clock strong { 
+    }
+    #newsPage .nw-clock strong {
       display: block;
       font-family: var(--mono);
       font-size: 1.35rem;
       font-variant-numeric: tabular-nums;
       color: var(--text);
       margin-top: 4px;
-     }#newsPage /* global toggles */
-    .nw-togglebar { 
+    }
+    #newsPage /* global toggles */
+    .nw-togglebar {
       display: flex;
       gap: 18px 28px;
       flex-wrap: wrap;
       align-items: flex-end;
-      background: var(--bg-panel);
+      justify-content: center;
+      width: 100%;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.02);
       border: 1px solid var(--border-soft);
       border-radius: 12px;
       padding: 14px 16px;
       margin-top: 22px;
-     }#newsPage .nw-toggle-group {  display: flex; flex-direction: column; gap: 6px;  }#newsPage .nw-toggle-label { 
+    }#newsPage /* stats */
+    #newsPage .nw-toggle-group { display: flex; flex-direction: column; gap: 6px; }
+    #newsPage .nw-toggle-label {
       font-family: var(--mono);
       font-size: 0.6rem;
       letter-spacing: 0.16em;
       text-transform: uppercase;
       color: var(--text-faint);
-     }#newsPage .nw-toggle-note { 
+    }
+    #newsPage .nw-toggle-note {
       font-family: var(--mono);
       font-size: 0.62rem;
       color: var(--text-faint);
       margin: 0 0 2px auto;
       max-width: 260px;
       line-height: 1.6;
-     }#newsPage .nw-seg { 
+    }
+    #newsPage .nw-seg {
       display: inline-flex;
       background: var(--bg);
       border: 1px solid var(--border-soft);
       border-radius: 10px;
       padding: 4px;
       gap: 4px;
-     }#newsPage .nw-seg button { 
+    }
+    #newsPage .nw-seg button {
       font-family: var(--mono);
       font-size: 0.72rem;
       color: var(--text-dim);
@@ -299,11 +322,22 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       cursor: pointer;
       transition: color 0.15s, background 0.15s, border-color 0.15s;
       white-space: nowrap;
-     }#newsPage .nw-seg button:hover {  color: var(--text);  }#newsPage .nw-seg button.is-active { 
-      color: var(--accent-warm);
-      background: rgba(201, 162, 75, 0.09);
-      border-color: rgba(201, 162, 75, 0.45);
-     }#newsPage .nw-seg button:focus-visible {  outline: 2px solid var(--accent-warm); outline-offset: 1px;  }#newsPage /* stats */
+    }
+    #newsPage .nw-seg button:hover {
+      color: var(--text);
+      background: rgba(124, 92, 255, 0.12);
+    }
+    #newsPage .nw-seg button.is-active {
+      color: #fff;
+      background: var(--cherry-bright);
+      border-color: transparent;
+      box-shadow: 0 8px 22px -8px rgba(124, 92, 255, 0.85);
+    }
+    #newsPage .nw-seg button:focus-visible {
+      outline: 2px solid var(--accent-warm);
+      outline-offset: 1px;
+    }
+    #newsPage /* stats */
     .nw-stats { 
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -332,7 +366,7 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       text-transform: uppercase;
       white-space: nowrap;
       color: var(--text-faint);
-      background: linear-gradient(180deg, rgba(16, 25, 37, 0.9), rgba(10, 13, 19, 0.9));
+      background: linear-gradient(180deg, rgba(24, 24, 36, 0.9), rgba(10, 10, 15, 0.9));
       border: 1px solid rgba(255, 255, 255, 0.07);
       border-radius: 12px;
       padding: 14px 18px;
@@ -349,10 +383,10 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       transition: background 0.15s;
      }#newsPage .nw-tab:hover {  color: var(--text-dim); border-color: rgba(255, 255, 255, 0.14); transform: translateY(-1px);  }#newsPage .nw-tab.is-active { 
       color: var(--text);
-      border-color: rgba(201, 162, 75, 0.5);
-      background: linear-gradient(180deg, rgba(201, 162, 75, 0.1), rgba(10, 13, 19, 0.92));
+      border-color: rgba(124, 92, 255, 0.5);
+      background: linear-gradient(180deg, rgba(124, 92, 255, 0.1), rgba(10, 10, 15, 0.92));
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-     }#newsPage .nw-tab.is-active::before {  background: linear-gradient(180deg, var(--accent-warm), rgba(201, 162, 75, 0.3));  }#newsPage .nw-tab .nw-tab-num { 
+     }#newsPage .nw-tab.is-active::before {  background: linear-gradient(180deg, var(--accent-warm), rgba(124, 92, 255, 0.3));  }#newsPage .nw-tab .nw-tab-num { 
       font-size: 0.56rem;
       letter-spacing: 0.18em;
       color: var(--text-faint);
@@ -375,7 +409,7 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       display: inline-flex; align-items: center; gap: 8px;
       font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.1em; color: var(--text-faint);
       border: 1px solid var(--border-soft); border-radius: 999px; padding: 6px 12px; background: var(--bg-panel);
-     }#newsPage .nw-dot {  width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint);  }#newsPage .nw-dot.on {  background: var(--ok, #43d6a0); box-shadow: 0 0 10px rgba(67, 214, 160, 0.5);  }#newsPage .nw-btn { 
+     }#newsPage .nw-dot {  width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint);  }#newsPage .nw-dot.on {  background: var(--ok, #3ED598); box-shadow: 0 0 10px rgba(62, 213, 152, 0.5);  }#newsPage .nw-btn { 
       font-family: var(--mono); font-size: 0.72rem; color: var(--text-dim);
       background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px;
       padding: 8px 15px; cursor: pointer; transition: color 0.15s, border-color 0.15s;
@@ -395,11 +429,11 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       background: var(--bg); color: var(--text-dim);
       border: 1px solid var(--border-soft); border-radius: 9px; cursor: pointer;
       transition: color 0.15s, border-color 0.15s, transform 0.12s;
-     }#newsPage .nw-pager-btn:hover {  color: var(--accent-warm); border-color: rgba(201, 162, 75, 0.45);  }#newsPage .nw-pager-btn:active {  transform: scale(0.94);  }#newsPage .nw-pager-btn:focus-visible {  outline: 2px solid var(--accent-warm); outline-offset: 1px;  }#newsPage .nw-week-meta {  display: flex; flex-direction: column; gap: 2px; min-width: 0;  }#newsPage .nw-week-big {  font-family: var(--mono); font-size: 0.95rem; font-weight: 700; letter-spacing: 0.06em; color: var(--text);  }#newsPage .nw-week-range {  font-family: var(--mono); font-size: 0.7rem; color: var(--text-faint); font-variant-numeric: tabular-nums;  }#newsPage .nw-thisweek { 
+     }#newsPage .nw-pager-btn:hover {  color: var(--accent-warm); border-color: rgba(124, 92, 255, 0.45);  }#newsPage .nw-pager-btn:active {  transform: scale(0.94);  }#newsPage .nw-pager-btn:focus-visible {  outline: 2px solid var(--accent-warm); outline-offset: 1px;  }#newsPage .nw-week-meta {  display: flex; flex-direction: column; gap: 2px; min-width: 0;  }#newsPage .nw-week-big {  font-family: var(--mono); font-size: 0.95rem; font-weight: 700; letter-spacing: 0.06em; color: var(--text);  }#newsPage .nw-week-range {  font-family: var(--mono); font-size: 0.7rem; color: var(--text-faint); font-variant-numeric: tabular-nums;  }#newsPage .nw-thisweek { 
       margin-left: auto;
       font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.06em;
-      color: var(--accent-warm); background: rgba(201, 162, 75, 0.08);
-      border: 1px solid rgba(201, 162, 75, 0.4); border-radius: 999px;
+      color: var(--accent-warm); background: rgba(124, 92, 255, 0.08);
+      border: 1px solid rgba(124, 92, 255, 0.4); border-radius: 999px;
       padding: 8px 16px; cursor: pointer; transition: filter 0.15s;
      }#newsPage .nw-thisweek:hover {  filter: brightness(1.2);  }#newsPage .nw-thisweek[hidden] {  display: none !important;  }#newsPage /* filters */
     .nw-filters { 
@@ -417,7 +451,7 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       overflow-x: auto;
       border: 1px solid rgba(255, 255, 255, 0.07);
       border-radius: 14px;
-      background: linear-gradient(180deg, rgba(16, 25, 37, 0.92), rgba(10, 13, 19, 0.92));
+      background: linear-gradient(180deg, rgba(24, 24, 36, 0.92), rgba(10, 10, 15, 0.92));
       box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
      }#newsPage .nw-table {  width: 100%; border-collapse: collapse; min-width: 720px;  }#newsPage .nw-table thead th { 
       text-align: left;
@@ -437,20 +471,20 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       color: var(--text-dim);
       font-size: 0.82rem;
       vertical-align: middle;
-     }#newsPage .nw-table tbody tr.nw-row:last-child td {  border-bottom: none;  }#newsPage .nw-table tbody tr.nw-row:hover td {  background: rgba(214, 178, 94, 0.045);  }#newsPage .nw-table tbody tr.nw-row:hover .nw-event-text strong {  color: var(--text);  }#newsPage .nw-table td:nth-child(5), #newsPage .nw-table td:nth-child(6), #newsPage .nw-table td:nth-child(7) { 
+     }#newsPage .nw-table tbody tr.nw-row:last-child td {  border-bottom: none;  }#newsPage .nw-table tbody tr.nw-row:hover td {  background: rgba(124, 92, 255, 0.045);  }#newsPage .nw-table tbody tr.nw-row:hover .nw-event-text strong {  color: var(--text);  }#newsPage .nw-table td:nth-child(5), #newsPage .nw-table td:nth-child(6), #newsPage .nw-table td:nth-child(7) { 
       text-align: right;
       border-left: 1px solid rgba(255, 255, 255, 0.035);
      }#newsPage .nw-table thead th:nth-child(n + 5) {  border-left: 1px solid rgba(255, 255, 255, 0.035);  }#newsPage /* day separator band */
     .nw-dayrow td { 
       padding: 0;
-      border-bottom: 1px solid rgba(214, 178, 94, 0.22);
-      background: linear-gradient(90deg, rgba(214, 178, 94, 0.09), rgba(214, 178, 94, 0) 55%);
+      border-bottom: 1px solid rgba(124, 92, 255, 0.22);
+      background: linear-gradient(90deg, rgba(124, 92, 255, 0.09), rgba(124, 92, 255, 0) 55%);
      }#newsPage .nw-dayrow td > * {  display: inline-flex; align-items: center;  }#newsPage .nw-day-bar { 
       width: 3px;
       height: 30px;
       margin: 0 12px 0 16px;
       border-radius: 2px;
-      background: linear-gradient(180deg, var(--accent-warm), rgba(201, 162, 75, 0.25));
+      background: linear-gradient(180deg, var(--accent-warm), rgba(124, 92, 255, 0.25));
       vertical-align: middle;
      }#newsPage .nw-day-label { 
       font-family: var(--mono);
@@ -482,18 +516,18 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       letter-spacing: 0.1em;
       color: var(--text-faint);
       vertical-align: 1px;
-     }#newsPage .nw-event {  display: flex; align-items: center; gap: 12px;  }#newsPage .nw-event-text {  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;  }#newsPage .nw-event-text strong {  color: var(--text); font-weight: 600;  }#newsPage .nw-impact {  width: 3px; height: 26px; border-radius: 2px; flex: none;  }#newsPage .nw-impact-high {  background: #e2456c; box-shadow: 0 0 10px rgba(226, 69, 108, 0.55);  }#newsPage .nw-impact-medium {  background: #ffb454; box-shadow: 0 0 10px rgba(255, 180, 84, 0.4);  }#newsPage .nw-goldtag { 
+     }#newsPage .nw-event {  display: flex; align-items: center; gap: 12px;  }#newsPage .nw-event-text {  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;  }#newsPage .nw-event-text strong {  color: var(--text); font-weight: 600;  }#newsPage .nw-impact {  width: 3px; height: 26px; border-radius: 2px; flex: none;  }#newsPage .nw-impact-high {  background: #7C5CFF; box-shadow: 0 0 10px rgba(124, 92, 255, 0.55);  }#newsPage .nw-impact-medium {  background: #D9A13B; box-shadow: 0 0 10px rgba(217, 161, 59, 0.4);  }#newsPage .nw-goldtag { 
       font-family: var(--mono);
       font-size: 0.56rem;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--accent-warm);
-      border: 1px solid rgba(201, 162, 75, 0.4);
-      background: rgba(201, 162, 75, 0.08);
+      border: 1px solid rgba(124, 92, 255, 0.4);
+      background: rgba(124, 92, 255, 0.08);
       border-radius: 999px;
       padding: 2px 8px;
       white-space: nowrap;
-     }#newsPage .nw-goldtag-soft {  color: var(--text-faint); border-color: rgba(255, 255, 255, 0.08); background: transparent;  }#newsPage .nw-curcell {  white-space: nowrap;  }#newsPage .nw-cur {  font-family: var(--mono); font-weight: 600; font-size: 0.76rem; letter-spacing: 0.04em;  }#newsPage .nw-cur-usd {  color: #78a9ff;  }#newsPage .nw-cur-eur {  color: #43d6a0;  }#newsPage .nw-cur-gbp {  color: #c792ea;  }#newsPage .nw-pill { 
+     }#newsPage .nw-goldtag-soft {  color: var(--text-faint); border-color: rgba(255, 255, 255, 0.08); background: transparent;  }#newsPage .nw-curcell {  white-space: nowrap;  }#newsPage .nw-cur {  font-family: var(--mono); font-weight: 600; font-size: 0.76rem; letter-spacing: 0.04em;  }#newsPage .nw-cur-usd {  color: #9D7BFF;  }#newsPage .nw-cur-eur {  color: #3ED598;  }#newsPage .nw-cur-gbp {  color: #A78BFA;  }#newsPage .nw-pill { 
       font-family: var(--mono);
       font-size: 0.6rem;
       letter-spacing: 0.08em;
@@ -502,7 +536,7 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       padding: 4px 10px;
       white-space: nowrap;
       display: inline-block;
-     }#newsPage .nw-pill-high {  color: #ff9aa5; background: rgba(226, 69, 108, 0.12); border: 1px solid rgba(226, 69, 108, 0.32);  }#newsPage .nw-pill-medium {  color: #ffc77c; background: rgba(255, 180, 84, 0.1); border: 1px solid rgba(255, 180, 84, 0.28);  }#newsPage .nw-num {  font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim);  }#newsPage .nw-num-actual {  color: var(--ok, #43d6a0); font-weight: 600;  }#newsPage .nw-empty {  text-align: center; color: var(--text-faint); font-family: var(--mono); padding: 40px !important; font-size: 0.72rem; line-height: 1.7;  }#newsPage .nw-hint {  font-family: var(--mono); font-size: 0.66rem; color: var(--text-faint); margin: 10px 2px 0; line-height: 1.7;  }#newsPage /* engine panel */
+     }#newsPage .nw-pill-high {  color: #F0656F; background: rgba(124, 92, 255, 0.12); border: 1px solid rgba(124, 92, 255, 0.32);  }#newsPage .nw-pill-medium {  color: #E7B964; background: rgba(217, 161, 59, 0.1); border: 1px solid rgba(217, 161, 59, 0.28);  }#newsPage .nw-num {  font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim);  }#newsPage .nw-num-actual {  color: var(--ok, #3ED598); font-weight: 600;  }#newsPage .nw-empty {  text-align: center; color: var(--text-faint); font-family: var(--mono); padding: 40px !important; font-size: 0.72rem; line-height: 1.7;  }#newsPage .nw-hint {  font-family: var(--mono); font-size: 0.66rem; color: var(--text-faint); margin: 10px 2px 0; line-height: 1.7;  }#newsPage /* engine panel */
     .nw-daysel { 
       display: flex; flex-direction: column; gap: 4px;
       font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint);
@@ -515,8 +549,8 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
      }#newsPage .nw-dayhead {  display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap;  }#newsPage .nw-kicker {  font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-faint);  }#newsPage .nw-daytitle {  font-size: 1.15rem; color: var(--text); margin: 6px 0 2px;  }#newsPage .nw-daymeta {  font-family: var(--mono); font-size: 0.68rem; color: var(--text-faint); margin: 0;  }#newsPage .nw-verdict { 
       background: var(--bg); border: 1px solid var(--border-soft); border-radius: 10px;
       padding: 12px 16px; min-width: 230px;
-     }#newsPage .nw-verdict-bullish {  border-color: rgba(67, 214, 160, 0.4);  }#newsPage .nw-verdict-bearish {  border-color: rgba(226, 69, 108, 0.4);  }#newsPage .nw-verdict-neutral {  border-color: rgba(255, 180, 84, 0.4);  }#newsPage .nw-verdict-label {  font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.14em; color: var(--text-faint);  }#newsPage .nw-verdict-value {  font-family: var(--mono); font-size: 0.92rem; font-weight: 700; margin-top: 4px;  }#newsPage .nw-verdict-bullish .nw-verdict-value {  color: var(--ok, #43d6a0);  }#newsPage .nw-verdict-bearish .nw-verdict-value {  color: #ff9aa5;  }#newsPage .nw-verdict-neutral .nw-verdict-value {  color: #ffc77c;  }#newsPage .nw-verdict-conf {  font-family: var(--mono); font-size: 0.64rem; color: var(--text-faint); margin-top: 3px;  }#newsPage .nw-verdict-conf b {  color: var(--text);  }#newsPage .nw-confbar {  height: 4px; background: var(--border-soft); border-radius: 3px; margin-top: 8px; overflow: hidden;  }#newsPage .nw-confbar-fill {  display: block; height: 100%; border-radius: 3px;  }#newsPage .nw-confbar-high {  background: var(--ok, #43d6a0);  }#newsPage .nw-confbar-mid {  background: #ffb454;  }#newsPage .nw-confbar-low {  background: #e2456c;  }#newsPage .nw-daysummary {  color: var(--text-dim); line-height: 1.7; margin: 14px 0;  }#newsPage .nw-preds {  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px;  }#newsPage .nw-pred {  background: var(--bg); border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px 14px;  }#newsPage .nw-pred-head {  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;  }#newsPage .nw-pred-head strong {  color: var(--text);  }#newsPage .nw-fc {  font-family: var(--mono); font-size: 0.68rem; color: var(--text-faint);  }#newsPage .nw-outcome {  font-family: var(--mono); font-size: 0.64rem; font-weight: 700; border-radius: 6px; padding: 3px 8px;  }#newsPage .nw-out-beat {  color: #ff9aa5; background: rgba(226, 69, 108, 0.12); border: 1px solid rgba(226, 69, 108, 0.3);  }#newsPage .nw-out-miss {  color: #43d6a0; background: rgba(67, 214, 160, 0.1); border: 1px solid rgba(67, 214, 160, 0.3);  }#newsPage .nw-out-inline {  color: #ffc77c; background: rgba(255, 180, 84, 0.1); border: 1px solid rgba(255, 180, 84, 0.3);  }#newsPage .nw-out-none {  color: var(--text-faint); border: 1px solid var(--border-soft);  }#newsPage .nw-dir {  font-family: var(--mono); font-size: 0.64rem; font-weight: 600;  }#newsPage .nw-bull {  color: var(--ok, #43d6a0);  }#newsPage .nw-bear {  color: #ff9aa5;  }#newsPage .nw-neutral {  color: #ffc77c;  }#newsPage .nw-risk {  color: var(--text-faint);  }#newsPage .nw-conf {  font-family: var(--mono); font-size: 0.68rem; font-weight: 700; margin-left: auto;  }#newsPage .nw-conf-high {  color: var(--ok, #43d6a0);  }#newsPage .nw-conf-mid {  color: #ffb454;  }#newsPage .nw-conf-low {  color: #e2456c;  }#newsPage .nw-why {  color: var(--text-dim); font-size: 0.76rem; line-height: 1.6; margin: 8px 0 0;  }#newsPage .nw-xau {  font-family: var(--mono); font-size: 0.68rem; color: var(--accent-warm); margin: 6px 0 0;  }#newsPage .nw-hist {  display: flex; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: 0.64rem; color: var(--text-faint); margin-top: 8px;  }#newsPage .nw-hist b {  color: var(--text-dim);  }#newsPage .nw-conflictbox { 
-      background: rgba(255, 180, 84, 0.06); border: 1px solid rgba(255, 180, 84, 0.3);
+     }#newsPage .nw-verdict-bullish {  border-color: rgba(62, 213, 152, 0.4);  }#newsPage .nw-verdict-bearish {  border-color: rgba(124, 92, 255, 0.4);  }#newsPage .nw-verdict-neutral {  border-color: rgba(217, 161, 59, 0.4);  }#newsPage .nw-verdict-label {  font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.14em; color: var(--text-faint);  }#newsPage .nw-verdict-value {  font-family: var(--mono); font-size: 0.92rem; font-weight: 700; margin-top: 4px;  }#newsPage .nw-verdict-bullish .nw-verdict-value {  color: var(--ok, #3ED598);  }#newsPage .nw-verdict-bearish .nw-verdict-value {  color: #F0656F;  }#newsPage .nw-verdict-neutral .nw-verdict-value {  color: #E7B964;  }#newsPage .nw-verdict-conf {  font-family: var(--mono); font-size: 0.64rem; color: var(--text-faint); margin-top: 3px;  }#newsPage .nw-verdict-conf b {  color: var(--text);  }#newsPage .nw-confbar {  height: 4px; background: var(--border-soft); border-radius: 3px; margin-top: 8px; overflow: hidden;  }#newsPage .nw-confbar-fill {  display: block; height: 100%; border-radius: 3px;  }#newsPage .nw-confbar-high {  background: var(--ok, #3ED598);  }#newsPage .nw-confbar-mid {  background: #D9A13B;  }#newsPage .nw-confbar-low {  background: #7C5CFF;  }#newsPage .nw-daysummary {  color: var(--text-dim); line-height: 1.7; margin: 14px 0;  }#newsPage .nw-preds {  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px;  }#newsPage .nw-pred {  background: var(--bg); border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px 14px;  }#newsPage .nw-pred-head {  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;  }#newsPage .nw-pred-head strong {  color: var(--text);  }#newsPage .nw-fc {  font-family: var(--mono); font-size: 0.68rem; color: var(--text-faint);  }#newsPage .nw-outcome {  font-family: var(--mono); font-size: 0.64rem; font-weight: 700; border-radius: 6px; padding: 3px 8px;  }#newsPage .nw-out-beat {  color: #F0656F; background: rgba(124, 92, 255, 0.12); border: 1px solid rgba(124, 92, 255, 0.3);  }#newsPage .nw-out-miss {  color: #3ED598; background: rgba(62, 213, 152, 0.1); border: 1px solid rgba(62, 213, 152, 0.3);  }#newsPage .nw-out-inline {  color: #E7B964; background: rgba(217, 161, 59, 0.1); border: 1px solid rgba(217, 161, 59, 0.3);  }#newsPage .nw-out-none {  color: var(--text-faint); border: 1px solid var(--border-soft);  }#newsPage .nw-dir {  font-family: var(--mono); font-size: 0.64rem; font-weight: 600;  }#newsPage .nw-bull {  color: var(--ok, #3ED598);  }#newsPage .nw-bear {  color: #F0656F;  }#newsPage .nw-neutral {  color: #E7B964;  }#newsPage .nw-risk {  color: var(--text-faint);  }#newsPage .nw-conf {  font-family: var(--mono); font-size: 0.68rem; font-weight: 700; margin-left: auto;  }#newsPage .nw-conf-high {  color: var(--ok, #3ED598);  }#newsPage .nw-conf-mid {  color: #D9A13B;  }#newsPage .nw-conf-low {  color: #7C5CFF;  }#newsPage .nw-why {  color: var(--text-dim); font-size: 0.76rem; line-height: 1.6; margin: 8px 0 0;  }#newsPage .nw-xau {  font-family: var(--mono); font-size: 0.68rem; color: var(--accent-warm); margin: 6px 0 0;  }#newsPage .nw-hist {  display: flex; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: 0.64rem; color: var(--text-faint); margin-top: 8px;  }#newsPage .nw-hist b {  color: var(--text-dim);  }#newsPage .nw-conflictbox { 
+      background: rgba(217, 161, 59, 0.06); border: 1px solid rgba(217, 161, 59, 0.3);
       border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: 0.76rem; color: var(--text-dim);
      }#newsPage .nw-conflictbox ul {  margin: 6px 0 0; padding-left: 18px;  }#newsPage .nw-cross { 
       display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -524,7 +558,7 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
      }#newsPage .nw-cross div { 
       background: var(--bg); border: 1px solid var(--border-soft); border-radius: 8px;
       padding: 10px 12px; font-family: var(--mono); font-size: 0.72rem; color: var(--text-dim);
-     }#newsPage .nw-cross span {  display: block; font-size: 0.56rem; letter-spacing: 0.12em; color: var(--text-faint); margin-bottom: 4px;  }#newsPage .nw-disclaimer {  font-family: var(--mono); font-size: 0.62rem; color: var(--text-faint); margin: 14px 0 0; line-height: 1.6;  }#newsPage .nw-loading, #newsPage .nw-error {  font-family: var(--mono); font-size: 0.74rem; color: var(--text-faint); margin: 8px 0;  }#newsPage .nw-error {  color: #ff9aa5;  }#newsPage .nw-note {  font-family: var(--mono); font-size: 0.68rem; color: var(--text-dim); line-height: 1.6;  }#newsPage .nw-note code.inline { 
+     }#newsPage .nw-cross span {  display: block; font-size: 0.56rem; letter-spacing: 0.12em; color: var(--text-faint); margin-bottom: 4px;  }#newsPage .nw-disclaimer {  font-family: var(--mono); font-size: 0.62rem; color: var(--text-faint); margin: 14px 0 0; line-height: 1.6;  }#newsPage .nw-loading, #newsPage .nw-error {  font-family: var(--mono); font-size: 0.74rem; color: var(--text-faint); margin: 8px 0;  }#newsPage .nw-error {  color: #F0656F;  }#newsPage .nw-note {  font-family: var(--mono); font-size: 0.68rem; color: var(--text-dim); line-height: 1.6;  }#newsPage .nw-note code.inline { 
       color: var(--accent-warm); background: var(--bg);
       border: 1px solid var(--border-soft); border-radius: 4px; padding: 1px 5px; font-size: 0.66rem;
       word-break: break-all;

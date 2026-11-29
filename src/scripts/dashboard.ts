@@ -1026,8 +1026,12 @@ function wireControls(): void {
   toggle?.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest('button[data-tf]');
     if (!btn) return;
-    toggle.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+    toggle.querySelectorAll('button').forEach((b) => {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
     btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
     currentTf = (btn as HTMLButtonElement).dataset.tf as Tf;
     renderAll();
   });
@@ -1036,8 +1040,12 @@ function wireControls(): void {
   styleGroup?.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest('button[data-style]');
     if (!btn) return;
-    styleGroup.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+    styleGroup.querySelectorAll('button').forEach((b) => {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
     btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
     priceStyle = (btn as HTMLButtonElement).dataset.style as PriceStyle;
     renderAll();
   });

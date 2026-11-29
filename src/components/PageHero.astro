@@ -1,16 +1,18 @@
 ---
-// SaasUI-style centered hero. Title -> subtitle -> extra info order, LTR.
+// SaasUI-style centered hero. Title -> subtitle -> actions order, LTR.
 interface Props {
   pill?: string;
   pillAccent?: string;
   pillHref?: string;
   title: string;
   lede?: string;
+  ledeHtml?: string;
   primaryLabel?: string;
   primaryHref?: string;
   secondaryLabel?: string;
   secondaryHref?: string;
   logos?: { src: string; alt: string }[];
+  heroClass?: string;
   ariaLabelledby?: string;
 }
 const {
@@ -19,15 +21,17 @@ const {
   pillHref,
   title,
   lede,
+  ledeHtml,
   primaryLabel,
   primaryHref,
   secondaryLabel,
   secondaryHref,
   logos = [],
+  heroClass = '',
   ariaLabelledby,
 } = Astro.props;
 ---
-<section class="saas-hero" aria-labelledby={ariaLabelledby} dir="ltr">
+<section class:list={['saas-hero', heroClass]} aria-labelledby={ariaLabelledby} dir="ltr">
   {pill && (
     pillHref
       ? <a class="saas-pill" href={pillHref}>
@@ -40,7 +44,7 @@ const {
         </span>
   )}
   <h1 class="saas-h1" id={ariaLabelledby}>{title}</h1>
-  {lede && <p class="saas-lede">{lede}</p>}
+  {ledeHtml ? <p class="saas-lede" set:html={ledeHtml} /> : lede && <p class="saas-lede">{lede}</p>}
   {(primaryLabel || secondaryLabel) && (
     <div class="saas-cta-row">
       {primaryLabel && <a class="saas-btn saas-btn-primary" href={primaryHref ?? '#'}>{primaryLabel}</a>}
