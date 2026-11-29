@@ -484,7 +484,7 @@ body {
   letter-spacing: -0.01em;
   color: var(--bone);
 }
-.hero-accent { color: var(--cherry-deep); text-shadow: 0 0 30px rgba(224,168,74,0.25); }
+.hero-accent { color: inherit; text-shadow: 0 0 30px rgba(224,168,74,0.25); }
 .hero-sub {
   font-size: 1.06rem;
   color: var(--text-dim);

@@ -61,7 +61,8 @@ h1, h2, h3, h4, h5, h6 {
   scroll-margin-top: calc(var(--header-h) + 24px);
 }
 
-h1 { font-size: 2rem; }
+h1 { font-size: 2rem; color: #fff; font-weight: bold; }
+h1 em { color: inherit; }
 h2 { font-size: 1.6rem; margin-top: 2em; }
 h3 { font-size: 1.25rem; }
 h4 { font-size: 1.05rem; }

@@ -10,43 +10,35 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
 >
   <main class="shell nw-page scroll-reveal" id="newsPage">
     <!-- ================= LOGO LOCKUP + HERO ================= -->
-    <section class="hero scroll-reveal" style="padding-bottom:6px" aria-labelledby="newsHeroTitle">
-      <img
-        class="nw-logo"
-        src="/vaelor-trading-intelligence.png"
-        alt="Vaelor Trading Intelligence"
-        width="640"
-        height="213"
-        decoding="async"
-      />
-
-      <h1 id="newsHeroTitle">News that moves markets.</h1>
+    <section class="hero scroll-reveal nw-hero-ltr" style="padding-bottom:6px" aria-labelledby="newsHeroTitle" dir="ltr">
+      <h1 id="newsHeroTitle">News That Moves Markets</h1>
       <p class="lede">
         High-impact and medium-impact economic releases for <b>USD</b>, <b>EUR</b>, <b>GBP</b>,
         <b>DXY</b> and <b>Gold</b> — every event in <b>Tehran (IRST)</b> or <b>New York (EST/EDT)</b> time,
         on the <b>Gregorian</b> or <b>Solar Hijri</b> calendar, plus a rule-based pre-release
         engine that calls the USD direction before the number drops.
       </p>
-      <div class="kicker" style="margin-top:2px">Macro event monitor · weekly outlook</div>
       <div class="nw-clockbox">
         <div class="nw-clock"><label>TEHRAN · ASIA/TEHRAN</label><strong id="tehranClock">--:--:--</strong></div>
         <div class="nw-clock"><label>NEW YORK · AMERICA/NEW_YORK</label><strong id="nyClock">--:--:--</strong></div>
       </div>
+
+      <div class="kicker" style="margin-top:2px">Macro event monitor · weekly outlook</div>
 
       <!-- global mutually exclusive toggles -->
       <div class="nw-togglebar" role="toolbar" aria-label="Display preferences">
         <div class="nw-toggle-group">
           <span class="nw-toggle-label" id="calendarToggleLabel">Calendar</span>
           <div class="nw-seg" role="radiogroup" aria-labelledby="calendarToggleLabel">
-            <button type="button" role="radio" aria-checked="true" data-calendar="gregorian" class="is-active">Gregorian</button>
-            <button type="button" role="radio" aria-checked="false" data-calendar="jalali">Solar Hijri · Jalali</button>
+            <button type="button" role="radio" aria-checked="true" data-calendar="gregorian" data-option="gregorian" class="is-active">Gregorian</button>
+            <button type="button" role="radio" aria-checked="false" data-calendar="jalali" data-option="jalali">Solar Hijri · Jalali</button>
           </div>
         </div>
         <div class="nw-toggle-group">
           <span class="nw-toggle-label" id="tzToggleLabel">Timezone</span>
           <div class="nw-seg" role="radiogroup" aria-labelledby="tzToggleLabel">
-            <button type="button" role="radio" aria-checked="true" data-tz="Asia/Tehran" class="is-active">Tehran · IRST</button>
-            <button type="button" role="radio" aria-checked="false" data-tz="America/New_York">New York · EST/EDT</button>
+            <button type="button" role="radio" aria-checked="true" data-tz="Asia/Tehran" data-option="Asia/Tehran" class="is-active">Tehran · IRST</button>
+            <button type="button" role="radio" aria-checked="false" data-tz="America/New_York" data-option="America/New_York">New York · EST/EDT</button>
           </div>
         </div>
         <p class="nw-toggle-note">Both toggles re-render every date, time and day group on this page instantly.</p>
@@ -246,7 +238,7 @@ const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
       text-transform: uppercase;
       color: var(--text-faint);
      }#newsPage /* clocks */
-    .nw-clockbox {  display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap;  }#newsPage .nw-clock { 
+    .nw-clockbox {  display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap;  }#newsPage .nw-clockbox { direction: ltr; writing-mode: horizontal-tb; }#newsPage .nw-hero-ltr { direction: ltr; writing-mode: horizontal-tb; text-align: start; }#newsPage .nw-clock { 
       background: var(--bg-panel);
       border: 1px solid var(--border-soft);
       border-radius: 12px;
