@@ -166,6 +166,7 @@ let symbols: SymbolRow[] = [];
 let positions: Position[] = [];
 let orders: Json[] = [];
 let strategies: StrategyRow[] = [];
+let ownerPineIds = new Set<string>();
 let performance: Json | null = null;
 let signals: SignalRow[] = [];
 let pineSignals: SignalRow[] = [];
@@ -1196,6 +1197,9 @@ async function refreshStrategies(silent = false): Promise<void> {
       autoExecute: false,
       performance: {},
     }));
+    ownerPineIds = new Set(
+      ownerRows.filter((row) => row.language === 'pine').map((row) => row.id),
+    );
 
     const seen = new Set<string>();
     strategies = [...bridge, ...ownerRows].filter((row) => {
@@ -1285,6 +1289,7 @@ function fillStrategySelects(): void {
           .join('')
       : '<option value="">no backtestable strategy yet</option>';
     if (previous && runnable.some((strategy) => strategy.id === previous)) backtestSelect.value = previous;
+    syncOpenTerminalButton();
   }
   if (orderSelect) {
     const previous = orderSelect.value;
@@ -1295,6 +1300,30 @@ function fillStrategySelects(): void {
         .join('');
     if (previous && strategies.some((strategy) => strategy.id === previous)) orderSelect.value = previous;
   }
+}
+
+function syncOpenTerminalButton(): void {
+  const button = el('openStrategyTerminalBtn') as HTMLButtonElement | null;
+  if (!button) return;
+  const id = (el('btStrategy') as HTMLSelectElement | null)?.value ?? '';
+  const enabled = Boolean(id && ownerPineIds.has(id));
+  button.disabled = !enabled;
+  button.title = enabled
+    ? 'Open this owner strategy on the live strategy terminal.'
+    : 'Only owner-published Pine strategies have a live terminal chart.';
+}
+
+function openStrategyTerminal(): void {
+  const id = (el('btStrategy') as HTMLSelectElement | null)?.value ?? '';
+  if (!id) {
+    toast('Pick a strategy first.', 'bad');
+    return;
+  }
+  if (!ownerPineIds.has(id)) {
+    toast('Only owner-published Pine strategies have a live terminal chart.', 'bad');
+    return;
+  }
+  location.href = `/terminal?strategy=${encodeURIComponent(id)}`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1935,7 +1964,10 @@ function renderSignals(): void {
           )}" title="Copy the ticket (entry, stop, target, lots, plan) for MetaTrader 5.">Copy</button>
           ${
             ownerRule
-              ? '<span class="ex-tag">owner rule · signal only</span>'
+              ? `<a class="ex-btn small ghost" href="/terminal?strategy=${escapeHtml(
+                  encodeURIComponent(signal.strategyId),
+                )}" title="Open this strategy on the live strategy terminal.">Chart</a>
+                 <span class="ex-tag">owner rule · signal only</span>`
               : `<button type="button" class="ex-btn small primary" data-signal="approve" data-id="${escapeHtml(
                   signal.id,
                 )}" ${propSafe ? 'disabled title="Signal-only lock is on: the bridge refuses opening orders."' : ''}>Approve</button>
@@ -2392,6 +2424,10 @@ function wire(): void {
 
   // Backtest
   $('runBacktestBtn').addEventListener('click', () => void runBacktest());
+  if (el('openStrategyTerminalBtn')) {
+    $('openStrategyTerminalBtn').addEventListener('click', openStrategyTerminal);
+    el('btStrategy')?.addEventListener('change', syncOpenTerminalButton);
+  }
   if (el('btRange')) {
     $('btRange').addEventListener('change', () => syncBacktestWindow());
     $('btStart').addEventListener('change', () => syncBacktestWindow());

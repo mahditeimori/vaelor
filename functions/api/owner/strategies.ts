@@ -15,6 +15,7 @@
  *   `strategies:owner`            — metadata array
  *   `strategy:source:<id>`        — private uploaded source (owner only)
  *   `strategy:rule:<id>`          — private compiled Pine rule (owner/server only)
+ *   `strategy:program:<id>`       — private Pine AST for the strategy terminal
  */
 import type { Env, Handler } from '../auth/_lib';
 import {
@@ -28,6 +29,7 @@ import {
   tooManyAttempts,
 } from '../auth/_lib';
 import { compilePine, detectStrategyLanguage, type PineRule, type StrategyLanguage } from '../../../src/lib/pine';
+import { compileProgram } from '../../../src/lib/pine/index';
 import { appendNotification } from '../notifications';
 
 export const STRATEGIES_KV_KEY = 'strategies:owner';
@@ -167,13 +169,16 @@ export const onRequestPost: Handler = async ({ request, env }) => {
 
   let ruleSummary: string | undefined;
   let rule: PineRule | null = null;
+  let programJson: string | null = null;
   if (language === 'pine') {
-    const compiled = compilePine(source);
-    if (!compiled.ok || !compiled.rule) {
+    const compiled = compileProgram(source);
+    if (!compiled.ok || !compiled.program) {
       return fail(422, 'pine_invalid', compiled.errors.join(' ') || 'Pine script could not be compiled.');
     }
-    rule = compiled.rule;
+    programJson = JSON.stringify(compiled.program);
     ruleSummary = compiled.summary;
+    const legacy = compilePine(source);
+    rule = legacy.ok ? legacy.rule : null;
   }
 
   const strategy: Strategy = {
@@ -194,6 +199,7 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     env.AUTH.put(STRATEGIES_KV_KEY, JSON.stringify(next)),
     env.AUTH.put(`strategy:source:${id}`, source),
     rule ? env.AUTH.put(`strategy:rule:${id}`, JSON.stringify(rule)) : Promise.resolve(),
+    programJson ? env.AUTH.put(`strategy:program:${id}`, programJson) : Promise.resolve(),
   ]);
 
   try {
@@ -236,6 +242,7 @@ export const onRequestDelete: Handler = async ({ request, env }) => {
     env.AUTH.put(STRATEGIES_KV_KEY, JSON.stringify(next)),
     env.AUTH.delete(`strategy:source:${match.strategyId}`),
     env.AUTH.delete(`strategy:rule:${match.strategyId}`),
+    env.AUTH.delete(`strategy:program:${match.strategyId}`),
   ]);
   return json({ ok: true, strategies: next.map((s) => publicStrategy(s, 'owner')) });
 };

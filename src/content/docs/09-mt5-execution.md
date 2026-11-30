@@ -491,6 +491,86 @@ attach it as an EA in MetaTrader 5); the desk will still attribute its closed
 deals to the strategy when they carry the matching magic number, and the
 measured live results appear in the registry next to rule-based strategies.
 
+### 5.11.5 Owner Pine strategies in the Strategy Terminal
+
+The owner can publish a **Pine Script** strategy from `/owner` without posting
+it on TradingView. The uploaded source is parsed once, stored in a private KV
+key (`strategy:program:<id>`), and interpreted on the server for each member.
+The browser never receives the source, the AST, the compiled rule or any private
+KV key — only the derived candles, plots, markers and signal ticket.
+
+Members reach a strategy in three ways:
+
+1. **My strategies** on `/member/dashboard` — add an owner strategy, then press
+   **Open terminal**.
+2. The **Owner strategy** menu on `/terminal` (engine switch: TradingView,
+   Basic, Strategy).
+3. A direct link: `/terminal?strategy=<strategyId>`, also used by the **Chart**
+   button on owner-rule signal rows in `/execution`.
+
+The terminal renders:
+
+* candlesticks and volume from the same chart feed used by the Basic engine;
+* every `plot()` as a line — `main` overlays and `separate` panes for RSI, MACD
+  and stochastic style series;
+* `plotshape()` / `plotchar()` entries as arrows, plus `strategy.entry()` and
+  exit markers;
+* entry, stop and target price lines and a ticket card;
+* trade count, win rate, average R and maximum drawdown from the evaluation.
+
+It polls every 30 seconds. There is no refresh button.
+
+#### Evaluation endpoint
+
+`GET` or `POST /api/strategy/run` with `id` (query or body) and optional
+`symbol` / `interval`:
+
+```json
+{
+  "ok": true,
+  "strategy": { "strategyId": "gold-ema-cross", "title": "Gold EMA Cross", "symbol": "gold", "interval": "15m" },
+  "result": {
+    "symbol": "gold",
+    "interval": "15m",
+    "lastBarTime": 1760000000,
+    "bars": [{ "time": 1760000000, "open": 0, "high": 0, "low": 0, "close": 0, "volume": 0 }],
+    "plots": [{ "id": "plot-1", "title": "EMA 9", "pane": "main", "data": [{ "time": 1760000000, "value": 0 }] }],
+    "markers": [{ "time": 1760000000, "position": "belowBar", "shape": "arrowUp", "text": "BUY" }],
+    "ticket": { "side": "buy", "entry": 0, "sl": 0, "tp": 0, "barTime": 1760000000 },
+    "position": null,
+    "trades": [],
+    "stats": { "trades": 0, "wins": 0, "winRate": 0, "avgR": 0, "maxDrawdown": 0 }
+  }
+}
+```
+
+Errors: `401 not_authenticated`, `403 tier_required`, `404 unknown_strategy`,
+`409 program_missing` (re-publish the strategy), `422 pine_runtime` (the script
+failed on live history), `429 rate_limited`.
+
+#### Supported Pine subset
+
+The interpreter is deliberately small and explicit. A script outside the subset
+is rejected at upload with a line-numbered error; it is never silently
+mis-evaluated.
+
+| Area | Supported |
+|---|---|
+| Declarations | `strategy(...)`, `indicator(...)`, `plot`, `plotshape`, `plotchar`, `alertcondition`, `hline`, `bgcolor`, `barcolor`, `fill` |
+| Statements | assignments (`=`, `:=`), `var`, typed declarations (`float x = ...`), tuple assignment, `if` / `else if` / `else`, ternary `?:` |
+| Series | `open`, `high`, `low`, `close`, `volume`, `time`, `hl2`, `hlc3`, `ohlc4`, history `x[n]` |
+| Indicators | `ta.ema`, `ta.sma`, `ta.rsi`, `ta.atr`, `ta.crossover`, `ta.crossunder`, `ta.change`, `ta.highest`, `ta.lowest`, `ta.macd`, `ta.bb`, `ta.stoch`, `ta.tr` |
+| Maths | `math.abs`, `max`, `min`, `round`, `floor`, `ceil`, `sqrt`, `pow`, `log`, `sign`, `avg`, `math.pi`, `math.e` |
+| Helpers | `nz`, `na`, `input.int`, `input.float`, `input.bool`, `input.string`, `input.source`, `input.timeframe`, `color.new`, `color.rgb`, `color.*` |
+| Orders | `strategy.entry`, `strategy.exit` (`stop`, `limit`, `loss`, `profit`, `when`), `strategy.close`, `strategy.close_all`, `strategy.cancel`, `strategy.cancel_all` |
+
+Not supported: loops (`for`, `while`), user-defined functions, `request.*`,
+arrays, matrices, maps, objects, tables, labels, boxes, and any `ta.*` function
+not listed above. `ta.macd`, `ta.bb` and `ta.stoch` return their first series
+(MACD line, Bollinger basis, %K); tuple slots after the first are empty. Use
+`plot(..., pane="separate")` or a title containing RSI/MACD/Stoch to place a
+plot in its own pane.
+
 ## 5.12 Measuring success
 
 Results come from two evidence sources, never from a number supplied by the

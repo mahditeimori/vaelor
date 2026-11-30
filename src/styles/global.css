@@ -556,4 +556,6 @@ hr {
   .shell { padding: 0 16px; }
   .composite-grid { grid-template-columns: repeat(2, 1fr); }
   .comp-cell:nth-child(2n) { border-right: none; }
+  /* The injected member tier pill is nowrap and cannot fit a phone header. */
+  #memberTierPill { display: none; }
 }

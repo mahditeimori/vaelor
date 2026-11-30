@@ -10,14 +10,19 @@
  */
 import {
   createChart,
+  createSeriesMarkers,
   ColorType,
   CrosshairMode,
   CandlestickSeries,
   BarSeries,
   HistogramSeries,
   LineSeries,
+  LineStyle,
   type IChartApi,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
+  type SeriesMarker,
+  type Time,
 } from 'lightweight-charts';
 
 /**
@@ -123,10 +128,66 @@ const hubShow = { price: true, cot: true, oi: true };
 let cotLwChart: IChartApi | null = null;
 let cotLwSeries: ISeriesApi<any>[] = [];
 let polling = false;
-let chartEngine: 'none' | 'tradingview' | 'fallback' = 'none';
+let chartEngine: 'none' | 'tradingview' | 'fallback' | 'strategy' = 'none';
 let lwLiveChart: IChartApi | null = null;
 let lwLiveSeries: ISeriesApi<any>[] = [];
 let lwLoading = false;
+
+/* Owner strategy terminal state. */
+interface OwnerStrategyMeta {
+  strategyId: string;
+  title: string;
+  description?: string;
+  language?: string;
+  symbol?: string;
+  interval?: string;
+  addedAt?: number;
+}
+
+interface StrategyPlot {
+  id: string;
+  title: string;
+  pane: 'main' | 'separate';
+  color?: string;
+  data: { time: number; value: number }[];
+}
+
+interface StrategyMarker {
+  time: number;
+  position: 'aboveBar' | 'belowBar';
+  shape: 'arrowUp' | 'arrowDown' | 'circle';
+  text: string;
+  color?: string;
+}
+
+interface StrategyRunPayload {
+  ok: boolean;
+  strategy: OwnerStrategyMeta;
+  result: {
+    symbol: string;
+    interval: string;
+    lastBarTime: number;
+    bars: ChartBar[];
+    plots: StrategyPlot[];
+    markers: StrategyMarker[];
+    ticket: { side: 'buy' | 'sell'; entry: number; sl: number; tp: number; barTime: number } | null;
+    position: { side: 'buy' | 'sell'; entry: number; sl: number; tp: number; entryTime: number } | null;
+    stats: { trades: number; wins: number; winRate: number; avgR: number; maxDrawdown: number };
+  };
+  error?: string;
+}
+
+let strategyList: OwnerStrategyMeta[] = [];
+let activeStrategy: OwnerStrategyMeta | null = null;
+let strategyChart: IChartApi | null = null;
+let strategyCandle: ISeriesApi<'Candlestick'> | null = null;
+let strategyVolume: ISeriesApi<'Histogram'> | null = null;
+let strategyPlotSeries: ISeriesApi<'Line'>[] = [];
+let strategyMarkerApi: ISeriesMarkersPluginApi<Time> | null = null;
+let strategyPriceLines: any[] = [];
+let strategyLoading = false;
+let strategyTimer: number | null = null;
+let strategyLastBar = 0;
 
 const FALLBACK_SYMBOL = 'FOREXCOM:XAUUSD';
 
@@ -236,7 +297,7 @@ function syncEngineButtons(): void {
 function syncEngineControls(): void {
   const isTv = chartEngine === 'tradingview';
   const pill = el('tqInstrument');
-  if (pill) pill.hidden = isTv;
+  if (pill) pill.hidden = isTv || chartEngine === 'strategy';
 
   const tz = el('tvTimezone') as HTMLSelectElement | null;
   if (tz) {
@@ -264,6 +325,9 @@ function renderTradingView(): void {
 
   const lw = el('lw-live-chart');
   if (lw) lw.hidden = true;
+  const strategyHost = el('strategy-live-chart');
+  if (strategyHost) strategyHost.hidden = true;
+  strategyStripVisible(false);
   const fallbackNote = el('tvFallback');
   if (fallbackNote) fallbackNote.hidden = true;
   host.style.display = '';
@@ -437,6 +501,9 @@ function activateFallbackChart(reason: string): void {
   }
   const lwContainer = el('lw-live-chart');
   if (lwContainer) lwContainer.hidden = false;
+  const strategyHost = el('strategy-live-chart');
+  if (strategyHost) strategyHost.hidden = true;
+  strategyStripVisible(false);
   const fallback = el('tvFallback');
   if (fallback) fallback.hidden = true;
 
@@ -536,6 +603,446 @@ async function loadLiveFallbackData(): Promise<void> {
   } finally {
     lwLoading = false;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Owner strategy terminal                                             */
+/* ------------------------------------------------------------------ */
+
+const STRATEGY_COLORS = ['#A78BFA', '#3ED598', '#F5A524', '#5B9DFF', '#F0656F', '#2DD4BF'];
+
+function priceFmt(value: number): string {
+  if (!Number.isFinite(value)) return '—';
+  const abs = Math.abs(value);
+  const digits = abs >= 1000 ? 2 : abs >= 10 ? 3 : 5;
+  return value.toLocaleString('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+function strategyStripVisible(visible: boolean): void {
+  const strip = el('strategyStrip');
+  if (strip) strip.hidden = !visible;
+}
+
+function buildStrategyChart(): void {
+  const container = el('strategy-live-chart');
+  if (!container) return;
+
+  teardownChart(strategyChart);
+  strategyChart = null;
+  strategyCandle = null;
+  strategyVolume = null;
+  strategyPlotSeries = [];
+  strategyMarkerApi = null;
+  strategyPriceLines = [];
+  strategyLastBar = 0;
+
+  const chart = mountChart(container, () => {
+    /* mountChart keeps the canvas bitmap in sync. */
+  });
+  strategyChart = chart;
+  chart.applyOptions({
+    rightPriceScale: { borderColor: '#262C36', scaleMargins: { top: 0.08, bottom: 0.2 } },
+    timeScale: { borderColor: '#262C36', timeVisible: true, secondsVisible: false },
+  });
+
+  strategyCandle = chart.addSeries(
+    CandlestickSeries,
+    {
+      upColor: '#3DD68C',
+      downColor: '#E0656B',
+      borderUpColor: '#3DD68C',
+      borderDownColor: '#E0656B',
+      wickUpColor: '#3DD68C',
+      wickDownColor: '#E0656B',
+    },
+    0,
+  );
+
+  strategyVolume = chart.addSeries(
+    HistogramSeries,
+    {
+      priceFormat: { type: 'volume' },
+      priceScaleId: 'volume',
+      priceLineVisible: false,
+      lastValueVisible: false,
+    },
+    0,
+  );
+  chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+  strategyMarkerApi = createSeriesMarkers(strategyCandle, []);
+}
+
+function clearStrategyPriceLines(): void {
+  if (!strategyCandle) return;
+  for (const line of strategyPriceLines) {
+    try {
+      strategyCandle.removePriceLine(line);
+    } catch {
+      /* already removed with the chart */
+    }
+  }
+  strategyPriceLines = [];
+}
+
+function clearStrategyChartData(): void {
+  try {
+    strategyCandle?.setData([]);
+    strategyVolume?.setData([]);
+    strategyMarkerApi?.setMarkers([]);
+  } catch {
+    /* chart already rebuilt */
+  }
+  for (const series of strategyPlotSeries) {
+    try {
+      strategyChart?.removeSeries(series);
+    } catch {
+      /* chart already rebuilt */
+    }
+  }
+  strategyPlotSeries = [];
+  clearStrategyPriceLines();
+}
+
+function renderStrategyPlaceholder(message: string): void {
+  chartEngine = 'strategy';
+  syncEngineButtons();
+  setPulse('live', 'STRATEGY TERMINAL · SERVER-SIDE EVALUATION');
+
+  const tv = el('tv-live-chart');
+  if (tv) {
+    tv.style.display = 'none';
+    tv.innerHTML = '';
+  }
+  const lw = el('lw-live-chart');
+  if (lw) lw.hidden = true;
+  const container = el('strategy-live-chart');
+  if (container) container.hidden = false;
+  const fallback = el('tvFallback');
+  if (fallback) fallback.hidden = true;
+  strategyStripVisible(true);
+
+  const name = el('strategyName');
+  if (name) name.textContent = 'Owner strategy terminal';
+  const meta = el('strategyMeta');
+  if (meta) meta.textContent = 'Pine source stays on the server · members receive signals only';
+  const side = el('strategyTicketSide');
+  if (side) {
+    side.textContent = 'NO SIGNAL';
+    side.className = 'strat-ticket-side is-flat';
+  }
+  const levels = el('strategyTicketLevels');
+  if (levels) levels.textContent = message;
+  const stats = el('strategyStats');
+  if (stats) stats.innerHTML = '';
+  const legend = el('strategyLegend');
+  if (legend) legend.innerHTML = '';
+  const foot = el('liveFoot');
+  if (foot) {
+    foot.innerHTML =
+      'Engine: <b>Strategy terminal</b> · owner Pine evaluated server-side · ' +
+      'candles, plots, entries and the signal ticket update every 30 seconds';
+  }
+
+  if (!strategyChart) buildStrategyChart();
+  else clearStrategyChartData();
+}
+
+async function loadOwnerStrategies(): Promise<void> {
+  const select = el('strategySelect') as HTMLSelectElement | null;
+  try {
+    const res = await fetch('/api/owner/strategies', {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { accept: 'application/json' },
+    });
+    if (!res.ok) {
+      if (select) {
+        select.innerHTML = '<option value="">sign in to load owner strategies</option>';
+        select.disabled = true;
+      }
+      if (new URLSearchParams(location.search).has('strategy')) {
+        renderStrategyPlaceholder('Sign in to open an owner strategy in the terminal.');
+      }
+      return;
+    }
+
+    const payload = (await res.json()) as { strategies?: OwnerStrategyMeta[] };
+    strategyList = (payload.strategies ?? []).filter(
+      (strategy) => strategy.strategyId && (strategy.language ?? 'pine') === 'pine',
+    );
+
+    if (select) {
+      select.innerHTML =
+        '<option value="">choose an owner strategy…</option>' +
+        strategyList
+          .map(
+            (strategy) =>
+              `<option value="${esc(strategy.strategyId)}">${esc(strategy.title)} · ${esc(
+                (strategy.symbol ?? 'gold').toUpperCase(),
+              )} ${esc(strategy.interval ?? '15m')}</option>`,
+          )
+          .join('');
+      select.disabled = !strategyList.length;
+      if (!strategyList.length) {
+        select.innerHTML = '<option value="">no Pine strategies published yet</option>';
+      }
+    }
+
+    const requested = new URLSearchParams(location.search).get('strategy');
+    if (requested && strategyList.some((strategy) => strategy.strategyId === requested)) {
+      if (select) select.value = requested;
+      await activateStrategy(requested);
+    } else if (requested) {
+      renderStrategyPlaceholder('That strategy is not in your plan, or it no longer exists.');
+    }
+  } catch {
+    if (select) {
+      select.innerHTML = '<option value="">strategies unavailable</option>';
+      select.disabled = true;
+    }
+  }
+}
+
+async function activateStrategy(id: string): Promise<void> {
+  const strategy = strategyList.find((item) => item.strategyId === id);
+  if (!strategy) {
+    renderStrategyPlaceholder('Unknown owner strategy.');
+    return;
+  }
+
+  activeStrategy = strategy;
+  chartEngine = 'strategy';
+  syncEngineButtons();
+  setPulse('live', 'STRATEGY TERMINAL · SERVER-SIDE EVALUATION');
+  strategyStripVisible(true);
+
+  const tv = el('tv-live-chart');
+  if (tv) {
+    tv.style.display = 'none';
+    tv.innerHTML = '';
+  }
+  const lw = el('lw-live-chart');
+  if (lw) lw.hidden = true;
+  const container = el('strategy-live-chart');
+  if (container) container.hidden = false;
+  const fallback = el('tvFallback');
+  if (fallback) fallback.hidden = true;
+
+  const name = el('strategyName');
+  if (name) name.textContent = strategy.title;
+  const meta = el('strategyMeta');
+  if (meta) {
+    meta.textContent = `${(strategy.symbol ?? 'gold').toUpperCase()} · ${strategy.interval ?? '15m'} · source private`;
+  }
+  const chip = el('strategyChip');
+  if (chip) chip.textContent = 'PINE · PRIVATE';
+
+  const select = el('strategySelect') as HTMLSelectElement | null;
+  if (select && select.value !== id) select.value = id;
+
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set('strategy', id);
+    history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    /* history is optional */
+  }
+
+  if (!strategyChart) buildStrategyChart();
+  await loadStrategyRun();
+
+  if (strategyTimer) window.clearInterval(strategyTimer);
+  strategyTimer = window.setInterval(() => {
+    if (chartEngine === 'strategy') void loadStrategyRun();
+  }, 30_000);
+}
+
+async function loadStrategyRun(): Promise<void> {
+  if (!activeStrategy || strategyLoading) return;
+  strategyLoading = true;
+  try {
+    const res = await fetch(
+      `/api/strategy/run?id=${encodeURIComponent(activeStrategy.strategyId)}&t=${Date.now()}`,
+      {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { accept: 'application/json' },
+      },
+    );
+    const payload = (await res.json().catch(() => null)) as StrategyRunPayload | null;
+    if (!res.ok || !payload?.ok || !payload.result) {
+      const message =
+        payload?.error === 'tier_required'
+          ? 'This strategy is not included in your plan.'
+          : payload?.error === 'not_pine'
+            ? 'This strategy is not a Pine strategy.'
+            : payload?.error === 'chart_unavailable'
+              ? 'Price history is temporarily unavailable. Retrying shortly.'
+              : payload?.error === 'pine_runtime'
+                ? 'The strategy could not be evaluated on the current history.'
+                : 'Strategy data is unavailable. Retrying shortly.';
+      renderStrategyPlaceholder(message);
+      return;
+    }
+    renderStrategyRun(payload);
+  } catch {
+    renderStrategyPlaceholder('Network error while loading the strategy. Retrying shortly.');
+  } finally {
+    strategyLoading = false;
+  }
+}
+
+function renderStrategyRun(payload: StrategyRunPayload): void {
+  const result = payload.result;
+  if (!strategyChart || !strategyCandle) buildStrategyChart();
+  if (!strategyChart || !strategyCandle) return;
+
+  const bars = result.bars ?? [];
+  strategyCandle.setData(
+    bars.map((bar) => ({
+      time: bar.time as any,
+      open: bar.open,
+      high: bar.high,
+      low: bar.low,
+      close: bar.close,
+    })),
+  );
+  strategyVolume?.setData(
+    bars.map((bar) => ({
+      time: bar.time as any,
+      value: bar.volume ?? 0,
+      color: bar.close >= bar.open ? 'rgba(61,214,140,0.28)' : 'rgba(224,101,107,0.28)',
+    })),
+  );
+
+  for (const series of strategyPlotSeries) {
+    try {
+      strategyChart.removeSeries(series);
+    } catch {
+      /* chart already rebuilt */
+    }
+  }
+  strategyPlotSeries = [];
+
+  result.plots.forEach((plot, index) => {
+    const series = strategyChart!.addSeries(
+      LineSeries,
+      {
+        color: plot.color ?? STRATEGY_COLORS[index % STRATEGY_COLORS.length],
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        title: plot.title,
+      },
+      plot.pane === 'separate' ? 1 : 0,
+    );
+    series.setData(plot.data.map((point) => ({ time: point.time as any, value: point.value })));
+    strategyPlotSeries.push(series);
+  });
+
+  try {
+    const panes = strategyChart.panes();
+    panes[0]?.setStretchFactor(4);
+    panes[1]?.setStretchFactor(1.4);
+  } catch {
+    /* older builds */
+  }
+
+  const markers: SeriesMarker<Time>[] = result.markers.map((marker) => ({
+    time: marker.time as Time,
+    position: marker.position,
+    shape: marker.shape,
+    text: marker.text,
+    color: marker.color ?? '#A78BFA',
+  }));
+  strategyMarkerApi?.setMarkers(markers);
+
+  clearStrategyPriceLines();
+  const levels = result.ticket ?? result.position;
+  if (levels) {
+    const lines: Array<{ price: number; title: string; color: string }> = [
+      { price: levels.entry, title: 'ENTRY', color: '#A78BFA' },
+      { price: levels.sl, title: 'SL', color: '#F0656F' },
+      { price: levels.tp, title: 'TP', color: '#3ED598' },
+    ];
+    for (const line of lines) {
+      if (!Number.isFinite(line.price)) continue;
+      strategyPriceLines.push(
+        strategyCandle.createPriceLine({
+          price: line.price,
+          color: line.color,
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: line.title,
+        }),
+      );
+    }
+  }
+
+  if (result.lastBarTime !== strategyLastBar) {
+    strategyLastBar = result.lastBarTime;
+    strategyChart.timeScale().fitContent();
+  }
+
+  const name = el('strategyName');
+  if (name) name.textContent = payload.strategy.title;
+  const meta = el('strategyMeta');
+  if (meta) {
+    meta.textContent = `${result.symbol.toUpperCase()} · ${result.interval} · ${bars.length} bars · source private`;
+  }
+  const chip = el('strategyChip');
+  if (chip) chip.textContent = 'PINE · PRIVATE';
+
+  const side = el('strategyTicketSide');
+  const detail = el('strategyTicketLevels');
+  const ticket = result.ticket ?? result.position;
+  if (side && detail) {
+    if (ticket) {
+      side.textContent = `${ticket.side === 'buy' ? 'BUY' : 'SELL'} ${result.ticket ? 'SIGNAL' : 'POSITION'}`;
+      side.className = `strat-ticket-side ${ticket.side === 'sell' ? 'is-sell' : ''}`;
+      detail.textContent = `Entry ${priceFmt(ticket.entry)} · SL ${priceFmt(ticket.sl)} · TP ${priceFmt(ticket.tp)}`;
+    } else {
+      side.textContent = 'NO SIGNAL';
+      side.className = 'strat-ticket-side is-flat';
+      detail.textContent = 'No entry on the last closed bar. The chart updates every 30 seconds.';
+    }
+  }
+
+  const stats = el('strategyStats');
+  if (stats) {
+    stats.innerHTML =
+      `<span>Trades <b>${result.stats.trades}</b></span>` +
+      `<span>Win <b>${Math.round(result.stats.winRate * 100)}%</b></span>` +
+      `<span>Avg R <b>${result.stats.avgR.toFixed(2)}</b></span>` +
+      `<span>Max DD <b>${result.stats.maxDrawdown.toFixed(1)}R</b></span>`;
+  }
+
+  const legend = el('strategyLegend');
+  if (legend) {
+    legend.innerHTML = result.plots
+      .map(
+        (plot, index) =>
+          `<span class="strat-legend-item"><span class="strat-dot" style="background:${
+            plot.color ?? STRATEGY_COLORS[index % STRATEGY_COLORS.length]
+          }"></span>${esc(plot.title)}${plot.pane === 'separate' ? ' · pane' : ''}</span>`,
+      )
+      .join('');
+  }
+
+  const foot = el('liveFoot');
+  if (foot) {
+    foot.innerHTML =
+      'Engine: <b>Strategy terminal</b> · owner Pine evaluated server-side · ' +
+      `${result.plots.length} plot${result.plots.length === 1 ? '' : 's'} · ` +
+      `${result.markers.length} marker${result.markers.length === 1 ? '' : 's'} · ` +
+      'source and rules stay private';
+  }
+
+  strategyStripVisible(true);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1054,7 +1561,8 @@ function switchInstrument(id: string): void {
   if (!inst) return;
   renderInstrument(inst);
   if (chartEngine === 'tradingview') renderTradingView();
-  else void loadLiveFallbackData();
+  else if (chartEngine === 'fallback') void loadLiveFallbackData();
+  else if (chartEngine === 'strategy') void loadStrategyRun();
   if (hubStarted) void refreshHubChart(true);
 }
 
@@ -1154,16 +1662,28 @@ export function initTerminal(): void {
     });
   });
 
-  // Chart engine switch (TradingView tools ↔ guaranteed Basic chart).
+  // Chart engine switch (TradingView tools ↔ guaranteed Basic chart ↔ owner strategy).
   guard('engine', () => {
     $('engineBtns').querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
       b.addEventListener('click', () => {
-        if (b.dataset.engine === 'fallback') {
+        const engine = b.dataset.engine;
+        if (engine === 'fallback') {
           activateFallbackChart('manual switch');
+        } else if (engine === 'strategy') {
+          if (activeStrategy) void activateStrategy(activeStrategy.strategyId);
+          else renderStrategyPlaceholder('Choose an owner strategy from the menu above.');
         } else {
           renderTradingView();
         }
       });
+    });
+  });
+
+  // Owner strategy picker. The list is tier-filtered by the server.
+  guard('strategy-select', () => {
+    const select = el('strategySelect') as HTMLSelectElement | null;
+    select?.addEventListener('change', () => {
+      if (select.value) void activateStrategy(select.value);
     });
   });
 
@@ -1231,7 +1751,13 @@ export function initTerminal(): void {
   });
 
   // Live price chart + automated state polling. No manual refresh anywhere.
-  guard('live-chart', () => renderTradingView());
+  const wantsStrategy = new URLSearchParams(location.search).has('strategy');
+  guard('live-chart', () => {
+    if (!wantsStrategy) renderTradingView();
+  });
+  guard('owner-strategies', () => {
+    void loadOwnerStrategies();
+  });
   guard('poll', () => {
     void poll();
     window.setInterval(() => void poll(), POLL_INTERVAL_MS);

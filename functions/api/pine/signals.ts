@@ -1,13 +1,20 @@
 /**
- * GET /api/pine/signals — evaluates owner-published Pine rules on TradingView
- * chart bars and returns SIGNAL TICKETS ONLY. Strategy source and compiled
- * rules stay in private AUTH KV keys and are never sent to members.
+ * GET /api/pine/signals — evaluates owner-published Pine strategies on
+ * TradingView chart bars and returns SIGNAL TICKETS ONLY.
  *
- * A member must be signed in. Results are tier-filtered by the owner catalogue.
+ * The strategy source, AST and compiled rule stay in private AUTH KV keys and
+ * are never sent to members. A member must be signed in; results are
+ * tier-filtered by the owner catalogue.
  */
 import type { Env, Handler } from '../auth/_lib';
 import { fail, getSessionContext, json } from '../auth/_lib';
 import { evaluatePineRule, type PineBar, type PineRule } from '../../../src/lib/pine';
+import {
+  PineError,
+  runProgram,
+  type PineProgram,
+  type PineTicket,
+} from '../../../src/lib/pine/index';
 import { STRATEGIES_KV_KEY, type Strategy } from '../owner/strategies';
 
 const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
@@ -25,7 +32,14 @@ interface CacheEntry {
   bars: PineBar[];
 }
 
+interface SignalCacheEntry {
+  at: number;
+  ticket: PineTicket | null;
+}
+
 const barCache = new Map<string, CacheEntry>();
+const signalCache = new Map<string, SignalCacheEntry>();
+const SIGNAL_CACHE_MS = 30_000;
 
 async function chartBars(symbol: string, interval: string): Promise<PineBar[] | null> {
   const key = `${symbol}:${interval}`;
@@ -75,19 +89,50 @@ export const onRequestGet: Handler = async ({ request, env }) => {
   const tier = context.subscription.tier;
   const signals: PineSignal[] = [];
 
-  await Promise.all(
-    strategies.map(async (strategy) => {
-      if (strategy.language !== 'pine' || !strategy.strategyId) return;
+  const visible = strategies
+    .filter((strategy) => {
+      if (strategy.language !== 'pine' || !strategy.strategyId) return false;
       const tiers = Array.isArray(strategy.visibleTiers) ? strategy.visibleTiers : [];
-      if (tiers.length && !tiers.includes(tier)) return;
+      return !tiers.length || tiers.includes(tier);
+    })
+    .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0))
+    .slice(0, 30);
 
-      const ruleRaw = await env.AUTH.get<PineRule>(`strategy:rule:${strategy.strategyId}`, 'json');
-      if (!ruleRaw?.maType || !ruleRaw?.fast || !ruleRaw?.slow) return;
+  await Promise.all(
+    visible.map(async (strategy) => {
       const interval = strategy.interval ?? '15m';
       const symbol = strategy.symbol ?? 'gold';
       const bars = await chartBars(symbol, interval);
       if (!bars) return;
-      const ticket = evaluatePineRule(ruleRaw, bars);
+
+      let ticket: PineTicket | null = null;
+
+      const cacheKey = `${strategy.strategyId}:${strategy.addedAt ?? 0}:${symbol}:${interval}:${
+        bars[bars.length - 1].time
+      }`;
+      const cached = signalCache.get(cacheKey);
+      if (cached && Date.now() - cached.at < SIGNAL_CACHE_MS) {
+        ticket = cached.ticket;
+      } else {
+        const programJson = await env.AUTH.get(`strategy:program:${strategy.strategyId}`);
+        if (programJson) {
+          try {
+            const program = JSON.parse(programJson) as PineProgram;
+            const result = runProgram(program, bars, { maxBars: 400 });
+            ticket = result.ticket;
+          } catch (error) {
+            if (!(error instanceof PineError)) return;
+            signalCache.set(cacheKey, { at: Date.now(), ticket: null });
+            return;
+          }
+        } else {
+          const ruleRaw = await env.AUTH.get<PineRule>(`strategy:rule:${strategy.strategyId}`, 'json');
+          if (!ruleRaw?.maType) return;
+          ticket = evaluatePineRule(ruleRaw, bars);
+        }
+        signalCache.set(cacheKey, { at: Date.now(), ticket });
+      }
+
       if (!ticket) return;
       signals.push({
         id: `pine:${strategy.strategyId}:${ticket.barTime}`,
@@ -98,7 +143,7 @@ export const onRequestGet: Handler = async ({ request, env }) => {
         entry: ticket.entry,
         sl: ticket.sl,
         tp: ticket.tp,
-        note: `Pine rule signal · ${ruleSummaryText(ruleRaw)}`,
+        note: 'Owner Pine strategy · server-side evaluation',
         status: 'pending',
         createdAt: new Date(ticket.barTime * 1000).toISOString(),
         timeframe: interval,
@@ -110,8 +155,3 @@ export const onRequestGet: Handler = async ({ request, env }) => {
   signals.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return json({ ok: true, signals, checkedAt: Date.now(), requestOrigin: new URL(request.url).origin });
 };
-
-function ruleSummaryText(rule: PineRule): string {
-  if (rule.rsi) return `RSI(${rule.rsi.period}) ${rule.rsi.op === 'gt' ? '>' : '<'} ${rule.rsi.level}`;
-  return `${rule.maType} ${rule.fast}/${rule.slow} ${rule.op === 'crossunder' ? 'crossunder' : 'crossover'}`;
-}

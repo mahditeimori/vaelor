@@ -19,6 +19,18 @@
  *   strategy.exit("Exit", stop=..., limit=...)  // or stop_atr / target_atr
  */
 
+export { compileProgram, runProgram } from './pine/index';
+export type {
+  PineProgram,
+  PineCompileProgramResult,
+  PineRunResult,
+  PinePlotOutput,
+  PineMarker,
+  PineTrade,
+  PineStats,
+  PinePosition,
+} from './pine/index';
+
 export type StrategyLanguage = 'pine' | 'python' | 'mql5' | 'json';
 
 export interface PineRule {

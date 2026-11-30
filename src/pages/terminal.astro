@@ -140,13 +140,38 @@ import PageHero from '../components/PageHero.astro';
             <div class="ctl-group" id="engineBtns" role="group" aria-label="Chart engine">
               <button type="button" data-engine="tradingview" class="active" aria-pressed="true">TradingView</button>
               <button type="button" data-engine="fallback" aria-pressed="false">Basic</button>
+              <button type="button" data-engine="strategy" aria-pressed="false">Strategy</button>
+            </div>
+          </div>
+          <div class="ctl-block">
+            <div class="ctl-label">Owner strategy</div>
+            <div class="asset-select-wrap">
+              <select id="strategySelect" class="tv-select" aria-label="Owner-published strategy">
+                <option value="">sign in to load strategies</option>
+              </select>
             </div>
           </div>
         </div>
       </div>
+      <div class="strat-strip" id="strategyStrip" hidden>
+        <div class="strat-id">
+          <span class="strat-chip" id="strategyChip">PINE · PRIVATE</span>
+          <div class="strat-titles">
+            <b id="strategyName">—</b>
+            <span id="strategyMeta">—</span>
+          </div>
+        </div>
+        <div class="strat-ticket">
+          <span class="strat-ticket-side" id="strategyTicketSide">NO SIGNAL</span>
+          <span class="strat-ticket-levels" id="strategyTicketLevels">Waiting for the last closed bar…</span>
+        </div>
+        <div class="strat-stats" id="strategyStats"></div>
+        <div class="strat-legend" id="strategyLegend"></div>
+      </div>
       <div class="tv-wrap" id="tvLiveWrap">
         <div id="tv-live-chart"></div>
         <div id="lw-live-chart" hidden></div>
+        <div id="strategy-live-chart" hidden></div>
         <div class="tv-fallback" id="tvFallback" hidden>
           <div class="tv-fallback-inner">
             <div class="panel-kicker">LIVE FEED UNAVAILABLE</div>
@@ -719,6 +744,58 @@ import PageHero from '../components/PageHero.astro';
       background: rgba(11, 14, 20, 0.85);
       padding: 2px 8px;
       border-radius: 999px;
+    }
+
+    /* ---------- Owner strategy terminal ---------- */
+    .strat-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px 22px;
+      border: 1px solid var(--tborder);
+      border-left: 3px solid var(--tacc);
+      border-radius: 10px;
+      background: linear-gradient(90deg, rgba(124, 92, 255, 0.09), rgba(18, 18, 26, 0.6));
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .strat-strip[hidden] { display: none !important; }
+    .strat-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .strat-chip {
+      font-family: var(--mono);
+      font-size: 0.58rem;
+      letter-spacing: 0.14em;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(124, 92, 255, 0.45);
+      color: var(--tgold);
+      background: rgba(124, 92, 255, 0.08);
+      white-space: nowrap;
+    }
+    .strat-titles { display: flex; flex-direction: column; min-width: 0; }
+    .strat-titles b { font-size: 0.86rem; color: var(--ttxt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .strat-titles span { font-family: var(--mono); font-size: 0.62rem; color: var(--tfaint); }
+    .strat-ticket { display: flex; flex-direction: column; gap: 2px; padding-left: 16px; border-left: 1px solid var(--tborder); }
+    .strat-ticket-side { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.12em; color: var(--tgreen); }
+    .strat-ticket-side.is-sell { color: var(--tred); }
+    .strat-ticket-side.is-flat { color: var(--tfaint); }
+    .strat-ticket-levels { font-family: var(--mono); font-size: 0.66rem; color: var(--tdim); }
+    .strat-stats { display: flex; gap: 14px; font-family: var(--mono); font-size: 0.62rem; color: var(--tfaint); margin-left: auto; }
+    .strat-stats b { color: var(--ttxt); font-weight: 600; }
+    .strat-legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      width: 100%;
+      border-top: 1px solid var(--tborder-soft);
+      padding-top: 8px;
+    }
+    .strat-legend-item { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 0.6rem; color: var(--tdim); }
+    .strat-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    #strategy-live-chart { height: 100%; width: 100%; }
+    @media (max-width: 760px) {
+      .strat-stats { margin-left: 0; }
+      .strat-ticket { border-left: 0; padding-left: 0; }
     }
 
     /* ---------- Responsive ---------- */
