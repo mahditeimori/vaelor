@@ -2460,6 +2460,7 @@ function applyConnectHash(): boolean {
 function init(): void {
   void loadPineSignals();
   window.setInterval(() => void loadPineSignals(), 30_000);
+  void refreshStrategies(true);
   loadPairing();
   const autoPaired = applyConnectHash();
   (el('bridgeUrl') as HTMLInputElement).value = pairing.url || DEFAULT_URL;
