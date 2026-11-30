@@ -901,3 +901,77 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ------------------------------------------------------------------ */
+/* Owner-only strategy upload — source never reaches members           */
+/* ------------------------------------------------------------------ */
+.o-note {
+  margin: 4px 0 12px;
+  font-size: 0.74rem;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+.o-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(124, 92, 255, 0.4);
+  background: rgba(124, 92, 255, 0.1);
+  color: var(--accent-warm);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.o-upload-form {
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.o-upload-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.o-upload-head b { font-size: 0.92rem; }
+.o-upload-head span {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  color: var(--text-faint);
+}
+.o-upload-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px;
+  margin-bottom: 14px;
+  border: 1px dashed rgba(124, 92, 255, 0.45);
+  border-radius: 14px;
+  background: rgba(124, 92, 255, 0.05);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s, background 0.15s;
+}
+.o-upload-drop:hover,
+.o-upload-drop:focus-within,
+.o-upload-drop.dragging { border-color: var(--accent); background: rgba(124, 92, 255, 0.12); }
+.o-upload-drop > i { font-size: 1.2rem; color: var(--accent-warm); }
+.o-upload-drop > b { font-size: 0.86rem; }
+.o-upload-drop > span { font-family: var(--mono); font-size: 0.68rem; color: var(--text-faint); }
+.o-upload-file { position: relative; overflow: hidden; }
+.o-upload-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.o-upload-source {
+  font-family: var(--mono) !important;
+  font-size: 0.72rem !important;
+  line-height: 1.6;
+  resize: vertical;
+}
+.o-upload-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+#strategyUploadStatus.is-ok { color: var(--positive); }
+#strategyUploadStatus.is-error { color: var(--negative); }
+.o-strategy .o-tag { margin-top: 6px; }

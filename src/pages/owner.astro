@@ -236,25 +236,70 @@ import '../styles/owner-enhanced.css';
         <section id="oStrategies" class="o-panel">
           <div class="o-panel-head">
             <h2>Strategies — Strategy Manager</h2>
-            <span class="o-mono">OWNER · /api/owner/strategies</span>
+            <span class="o-mono">OWNER ONLY · /api/owner/strategies</span>
           </div>
+          <p class="o-note">
+            Source code is stored in a private vault. Members only receive the name, tier access and
+            signal tickets — never the file, the Pine source or the compiled rule. Pine Script is
+            compiled on the server; members cannot download or edit any strategy.
+          </p>
           <div class="o-toolbar">
             <input id="oStrategySearch" type="search" placeholder="Filter strategies…" aria-label="Filter strategies" />
           </div>
           <div id="ownerStrategiesList" class="o-strategy-grid"></div>
-          <form id="addStrategyForm" class="o-form o-form-grid-owner">
-            <div class="o-form-row">
-              <label for="stratTitle">Title</label>
-              <input id="stratTitle" type="text" placeholder="e.g. VWAP Baseline" required />
+
+          <form id="strategyUploadForm" class="o-form o-upload-form">
+            <div class="o-upload-head">
+              <div>
+                <b>Publish a strategy</b>
+                <span>.pine · .py · .mq5 · .json · .txt</span>
+              </div>
+              <button type="button" class="o-btn small" id="strategyUploadExample">Pine example</button>
             </div>
-            <div class="o-form-row">
-              <label for="stratDesc">Description</label>
-              <textarea id="stratDesc" placeholder="How the owner uses it…" rows="2"></textarea>
+
+            <div id="strategyUploadDrop" class="o-upload-drop">
+              <i class="fa-solid fa-file-code" aria-hidden="true"></i>
+              <b>Drop a strategy file here</b>
+              <span id="strategyUploadName">No file loaded</span>
+              <label class="o-btn small o-upload-file">
+                Load a file
+                <input
+                  id="strategyUploadFile"
+                  type="file"
+                  accept=".pine,.py,.mq5,.mq4,.json,.txt,.text,application/json,text/x-python"
+                />
+              </label>
             </div>
-            <div class="o-form-row">
-              <label for="stratId">StrategyId</label>
-              <input id="stratId" type="text" placeholder="VWAP-v3" />
+
+            <div class="o-form-grid">
+              <div class="o-form-row">
+                <label for="strategyUploadTitle">Title</label>
+                <input id="strategyUploadTitle" type="text" placeholder="e.g. Gold EMA Cross" required />
+              </div>
+              <div class="o-form-row">
+                <label for="strategyUploadId">Strategy ID</label>
+                <input id="strategyUploadId" type="text" placeholder="gold-ema-cross" />
+              </div>
+              <div class="o-form-row">
+                <label for="strategyUploadSymbol">TradingView symbol</label>
+                <input id="strategyUploadSymbol" type="text" value="gold" placeholder="gold" />
+              </div>
+              <div class="o-form-row">
+                <label for="strategyUploadInterval">Interval</label>
+                <select id="strategyUploadInterval">
+                  <option value="15m" selected>15 minutes</option>
+                  <option value="30m">30 minutes</option>
+                  <option value="1h">1 hour</option>
+                  <option value="1d">1 day</option>
+                  <option value="1wk">1 week</option>
+                </select>
+              </div>
+              <div class="o-form-row full">
+                <label for="strategyUploadDesc">Description</label>
+                <textarea id="strategyUploadDesc" rows="2" placeholder="What this strategy signals…"></textarea>
+              </div>
             </div>
+
             <div class="o-form-row">
               <label>Visible tiers</label>
               <div class="o-tier-checks">
@@ -263,7 +308,27 @@ import '../styles/owner-enhanced.css';
                 <label class="o-tier-check"><input type="checkbox" value="desk" /> Desk</label>
               </div>
             </div>
-            <button type="submit" class="o-btn">Add strategy</button>
+
+            <div class="o-form-row">
+              <label for="strategyUploadSource">Source (rarely needed — normally load a file)</label>
+              <textarea
+                id="strategyUploadSource"
+                class="o-upload-source"
+                rows="9"
+                spellcheck="false"
+                placeholder="//@version=5&#10;strategy('Gold EMA Cross', overlay=true)&#10;fast = ta.ema(close, 9)&#10;slow = ta.ema(close, 21)&#10; Long when fast crosses above slow"
+              ></textarea>
+            </div>
+
+            <div class="o-upload-actions">
+              <span class="o-chip" id="strategyUploadLanguage">JSON manifest</span>
+              <button type="button" class="o-btn small" id="strategyUploadValidate">Validate</button>
+              <button type="submit" class="o-btn primary">Publish to members</button>
+            </div>
+            <p class="o-note" id="strategyUploadStatus" role="status" aria-live="polite">
+              Pine rules supported: ta.ema / ta.sma + ta.crossover / ta.crossunder, ta.rsi(close, N) &gt; level,
+              strategy.entry / exit. Members receive a notification as soon as it is published.
+            </p>
           </form>
         </section>
 

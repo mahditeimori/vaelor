@@ -55,7 +55,7 @@ import PageHero from '../components/PageHero.astro';
         <a href="#connect" title="Connect"><i class="fa-solid fa-plug" aria-hidden="true"></i><span class="collapse-label">Connect</span></a>
         <a href="#order-ticket" title="Order ticket"><i class="fa-solid fa-receipt" aria-hidden="true"></i><span class="collapse-label">Order ticket</span></a>
         <a href="#positions" title="Positions"><i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i><span class="collapse-label">Positions</span></a>
-        <a href="#strategies" title="Strategies"><i class="fa-solid fa-sitemap" aria-hidden="true"></i><span class="collapse-label">Strategies</span></a>
+        <a href="#backtest" title="Strategies"><i class="fa-solid fa-sitemap" aria-hidden="true"></i><span class="collapse-label">Strategies</span></a>
         <a href="#backtest" title="Backtest"><i class="fa-solid fa-flask" aria-hidden="true"></i><span class="collapse-label">Backtest</span></a>
         <a href="#signals" title="Signals"><i class="fa-solid fa-bell" aria-hidden="true"></i><span class="collapse-label">Signals</span></a>
         <a href="#audit" title="Audit"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span class="collapse-label">Audit</span></a>
@@ -510,104 +510,6 @@ Token : &lt;random string&gt;
       </details>
     </section>
 
-    <!-- ---------------------------------------------------------------- strategies -->
-    <section class="ex-panel scroll-reveal" id="strategies" aria-labelledby="strat-title">
-      <div class="ex-panel-head">
-        <div>
-          <div class="ex-kicker">Section 06 · Human and AI strategies</div>
-          <h2 class="ex-title" id="strat-title">STRATEGY REGISTRY</h2>
-        </div>
-        <div class="ex-head-actions">
-          <span class="ex-chip" id="cloudState">cloud —</span>
-          <button type="button" class="ex-btn ghost" id="syncStrategiesBtn">Sync from cloud</button>
-        </div>
-      </div>
-      <p class="ex-hint">
-        Strategies published through the AI/MCP bridge arrive <b>disabled</b>. Enable one here to let
-        it trigger, or enable auto-execute to let it route fresh signals unattended. The kill switch
-        always overrides.
-      </p>
-
-      <div class="ex-strat-add" data-gate="upload_strategy">
-        <div class="ex-strat-add-head">
-          <div>
-            <div class="ex-kicker">Bring your own</div>
-            <b>Add your own strategy</b>
-            <p class="ex-hint">
-              Drop a <b>.json</b> manifest, a <b>.py</b> strategy or a JSON bundle that wraps
-              Python source. Validate it against your bridge, then register it: it lands in the
-              table below <b>disabled</b> so you can backtest it on your broker's history before
-              switching it on. A Python file that defines <code>on_bar(ctx)</code> is replayed by
-              the bridge in a sandbox; a file that imports MetaTrader5 and places its own orders
-              is registered as an <b>external</b> driver and is never executed or faked.
-            </p>
-          </div>
-          <button type="button" class="ex-btn ghost" id="stratAddToggle">Hide editor</button>
-        </div>
-        <div id="stratAddPanel">
-          <div id="stratDrop" class="ex-drop">
-            <div class="ex-drop-inner">
-              <b>Drag a strategy file here</b>
-              <span class="ex-hint">
-                .json manifest · .py strategy · .txt · a JSON bundle with Python source
-              </span>
-              <span class="ex-drop-file" id="stratFileName">No file loaded</span>
-            </div>
-          </div>
-          <div class="ex-btn-row ex-strat-add-actions">
-            <label class="ex-btn ghost ex-file-btn">Load a file<input id="stratFile" type="file" accept=".json,.py,.txt,.text,application/json,text/x-python" /></label>
-            <span class="ex-chip" id="stratMode">JSON manifest</span>
-            <button type="button" class="ex-btn ghost" id="stratTemplateBtn">Insert example</button>
-            <button type="button" class="ex-btn ghost" id="stratValidateBtn">Validate</button>
-            <button type="button" class="ex-btn primary" id="stratRegisterBtn">Register strategy</button>
-          </div>
-          <textarea
-            id="stratManifest"
-            class="ex-code ex-manifest"
-            rows="14"
-            spellcheck="false"
-            placeholder='{"id": "my-strategy", "name": "My strategy", "symbols": ["XAUUSD"], ... }
-
-or a Python strategy:
-
-def on_bar(ctx):
-    if ctx.crossover(ctx.ema(9), ctx.ema(21)):
-        return {"action": "buy", "stop_atr": 2, "target_atr": 4}'
-          ></textarea>
-          <p class="ex-hint" id="stratAddStatus">
-            JSON condition types: ema_cross, sma_cross, price_vs_ema, price_vs_sma, rsi, macd,
-            breakout, bollinger, atr_filter · exits: atr / pips / percent · Python helpers and the
-            signal shape are documented in the
-            <a href="/docs/09-mt5-execution/#59-strategies-from-people-and-ai">execution manual</a>.
-          </p>
-        </div>
-      </div>
-
-      <div class="ex-table-wrap">
-        <table class="ex-table">
-          <thead>
-            <tr>
-              <th class="center">Select</th>
-              <th>Strategy</th>
-              <th>Source</th>
-              <th>Evidence</th>
-              <th class="right">Trades</th>
-              <th class="right">Success</th>
-              <th class="right">Score</th>
-              <th class="center">Enabled</th>
-              <th class="center">Auto-exec</th>
-              <th class="right">Backtest</th>
-              <th class="right">MT5</th>
-              <th class="right">Manage</th>
-            </tr>
-          </thead>
-          <tbody id="strategiesBody">
-            <tr><td colspan="12" class="ex-empty">Waiting for the bridge…</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
     <!-- ---------------------------------------------------------------- backtest + performance -->
     <section class="ex-panel scroll-reveal" id="backtest" aria-labelledby="bt-title">
       <div class="ex-panel-head">
@@ -622,6 +524,7 @@ def on_bar(ctx):
         <div class="ex-field">
           <label for="btStrategy">Strategy</label>
           <select id="btStrategy"></select>
+          <p class="ex-hint">Owner-published strategies appear here. Their source stays private.</p>
         </div>
         <div class="ex-field">
           <label for="btSymbol">Symbol</label>

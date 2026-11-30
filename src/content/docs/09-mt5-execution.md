@@ -282,9 +282,12 @@ Signals, alerts and the MT5 indicator keep working, so you remain in full
 manual control of the account. `GET /api/status` reports the lock as
 `safety.propSafe`.
 
-### 5.9.1 Signal-only MT5 indicator
+### 5.9.1 Signal-only MT5 indicator (retired)
 
-The strategy table has an **MT5** column. For each rule strategy, **Indicator**
+The **MT5** column and the indicator download have been removed from the member
+execution page. Strategy source and rule exports are owner-only now; members
+work with signal tickets in the signal panel instead. The following describes
+the retired flow for historical reference.
 downloads `<id>-vaelor-signal.mq5`: a MetaTrader 5 indicator generated from
 that strategy's own conditions, stop, target and trail rules.
 
@@ -344,10 +347,24 @@ targets accept `atr`, `pips` and `percent` rules. Manifests are validated twice:
 by the registry at publish time (so the author gets an actionable error) and by
 the execution engine before anything runs.
 
-### 5.11.1 Bring your own strategy (the editor)
+> **Owner-only strategies (current behaviour).** The bring-your-own editor has
+> been removed from `/execution`. Only the owner can publish strategies, from
+> the **Strategy Manager** panel on `/owner`. Uploaded source files — including
+> Pine Script — are stored in a private vault. Members receive only the strategy
+> name, tier access and derived signal tickets. They cannot download, edit or
+> read the strategy source, and the MT5 indicator export has been retired.
+>
+> **Pine Script** can be uploaded alongside Python, MQL5 and JSON manifests. The
+> supported subset covers `ta.ema`/`ta.sma` with `ta.crossover`/`ta.crossunder`,
+> `ta.rsi(close, N) > level`, `strategy.entry`/`strategy.exit` and ATR stop/target
+> settings. The owner upload panel validates the rule before publishing; signals
+> are evaluated server-side from TradingView chart data and appear in the member
+> dashboard and the execution signal panel.
 
-The **Strategy registry** panel on `/execution` has an *Add your own strategy*
-editor. The preferred format is a **JSON manifest**: the bridge evaluates and
+### 5.11.1 Bring your own strategy (the editor) — retired on /execution
+
+The former **Strategy registry** panel on `/execution` has been removed. The
+same upload workflow now lives on `/owner`: The preferred format is a **JSON manifest**: the bridge evaluates and
 executes the rules itself, so it can backtest them on your broker's history and
 enforce the risk gates uniformly, with no user code involved.
 

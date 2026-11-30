@@ -49,6 +49,20 @@ const caseStudy = {
     <div class="live-stat"><div class="label" data-i18n="md.config">Configuration</div><div class="value gold" id="md-config">—</div><div class="muted">Desk profile</div></div>
   </section>
 
+  <section class="md-notices reveal" aria-labelledby="mdNoticesTitle">
+    <div class="md-section-title"><h2 id="mdNoticesTitle">Notifications</h2><span>owner publications and signal tickets</span></div>
+    <div id="md-notifications" class="md-notice-list">
+      <p class="md-notice-empty">Loading notifications…</p>
+    </div>
+  </section>
+
+  <section class="md-notices reveal" aria-labelledby="mdRuleSignalsTitle">
+    <div class="md-section-title"><h2 id="mdRuleSignalsTitle">Owner-rule signals</h2><span>derived from TradingView price data · no strategy source</span></div>
+    <div id="md-pine-signals" class="md-notice-list">
+      <p class="md-notice-empty">Checking the last closed bar…</p>
+    </div>
+  </section>
+
   <section class="md-account-grid reveal" aria-label="Account summary">
     <div class="md-account-card"><div class="k" data-i18n="md.secure">Secure account</div><div class="v" data-i18n="md.verified">Verified</div><div class="s">Vaelor · Operator</div></div>
     <div class="md-account-card"><div class="k">Account status</div><div class="v" id="md-plan">—</div><div class="s">Your current plan</div></div>
@@ -109,4 +123,11 @@ const caseStudy = {
       </svg>
     </div>
   </section>
+
+  <div id="md-toast" class="md-toast-host" role="status" aria-live="polite"></div>
 </MemberDashboardLayout>
+
+<script>
+  import { mountMemberDashboard } from '../../scripts/member-dashboard.ts';
+  mountMemberDashboard();
+</script>

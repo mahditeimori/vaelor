@@ -98,7 +98,7 @@ interface StrategyRow {
   source: string;
   enabled: boolean;
   autoExecute: boolean;
-  language?: 'json' | 'python';
+  language?: 'json' | 'python' | 'pine' | 'mql5';
   runtime?: 'dsl' | 'python' | 'external';
   hasCode?: boolean;
   performance: Json;
@@ -168,6 +168,7 @@ let orders: Json[] = [];
 let strategies: StrategyRow[] = [];
 let performance: Json | null = null;
 let signals: SignalRow[] = [];
+let pineSignals: SignalRow[] = [];
 let quote: Json | null = null;
 let audit: Json[] = [];
 let orderSide: 'buy' | 'sell' = 'buy';
@@ -1169,100 +1170,68 @@ async function positionAction(ticket: number, action: string, row: HTMLElement):
 /* ------------------------------------------------------------------ */
 
 async function refreshStrategies(silent = false): Promise<void> {
-  if (!pairing.token) return;
   try {
-    const [list, perf] = await Promise.all([
-      api<{ strategies: StrategyRow[] }>('/api/strategies'),
-      performance ? Promise.resolve(performance) : api<Json>('/api/performance').catch(() => null),
+    const [bridgeList, ownerPayload] = await Promise.allSettled([
+      pairing.token
+        ? api<{ strategies: StrategyRow[] }>('/api/strategies')
+        : Promise.resolve(null),
+      fetch('/api/owner/strategies', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { accept: 'application/json' },
+      })
+        .then((r) => (r.ok ? (r.json() as Promise<{ strategies?: OwnerPublishedStrategy[] }>) : null))
+        .catch(() => null),
     ]);
-    strategies = list.strategies ?? [];
-    if (perf) performance = perf as Json;
-    renderStrategies();
+
+    const bridge = bridgeList.status === 'fulfilled' ? bridgeList.value?.strategies ?? [] : [];
+    const published = ownerPayload.status === 'fulfilled' ? ownerPayload.value?.strategies ?? [] : [];
+    const ownerRows: StrategyRow[] = published.map((row) => ({
+      id: row.strategyId || slugifyStrategy(row.title),
+      name: row.title,
+      source: row.language || 'owner',
+      language: row.language === 'pine' ? 'pine' : 'python',
+      runtime: 'dsl',
+      enabled: true,
+      autoExecute: false,
+      performance: {},
+    }));
+
+    const seen = new Set<string>();
+    strategies = [...bridge, ...ownerRows].filter((row) => {
+      if (!row.id || seen.has(row.id)) return false;
+      seen.add(row.id);
+      return true;
+    });
     renderStrategyPerformance();
     fillStrategySelects();
     fillLiveProfileControls();
-    if (!silent) toast('Strategy registry refreshed.', 'ok');
+    if (!silent) toast('Strategy list refreshed.', 'ok');
   } catch (err) {
     if (!silent) showError(err);
   }
+}
+
+interface OwnerPublishedStrategy {
+  title: string;
+  description?: string;
+  strategyId?: string;
+  language?: string;
+  addedAt?: number;
+}
+
+function slugifyStrategy(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || 'owner-strategy';
 }
 
 const perfFor = (id: string): PerfRow | undefined =>
   (performance?.strategies ?? []).find((row: PerfRow) => row.id === id) as PerfRow | undefined;
 
 const selectedStrategies = new Set<string>();
-
-function renderStrategies(): void {
-  const body = el('strategiesBody');
-  if (!body) return;
-  if (!strategies.length) {
-    body.innerHTML =
-      '<tr><td colspan="12" class="ex-empty">No strategies yet. Publish one through the AI/MCP bridge or register a manifest.</td></tr>';
-    return;
-  }
-  // Drop selections for strategies that no longer exist.
-  const liveIds = new Set(strategies.map((row) => row.id));
-  for (const id of [...selectedStrategies]) {
-    if (!liveIds.has(id)) selectedStrategies.delete(id);
-  }
-  body.innerHTML = strategies
-    .map((strategy) => {
-      const perf = perfFor(strategy.id);
-      const runtimeTag =
-        strategy.runtime === 'external'
-          ? '<span class="ex-tag warn">PY external</span>'
-          : strategy.runtime === 'python'
-            ? '<span class="ex-tag">PY on_bar</span>'
-            : '';
-      return `<tr>
-        <td class="center"><label class="ex-toggle"><input type="checkbox" data-select-strategy="${escapeHtml(
-          strategy.id,
-        )}" ${selectedStrategies.has(strategy.id) ? 'checked' : ''} aria-label="Select ${escapeHtml(
-          strategy.name,
-        )}" /></label></td>
-        <td><b>${escapeHtml(strategy.name)}</b><span class="sub">${escapeHtml(strategy.id)}</span></td>
-        <td><span class="ex-tag">${escapeHtml(strategy.source ?? 'local')}</span> ${runtimeTag}</td>
-        <td>${perf ? escapeHtml(perf.evidence) : '—'}</td>
-        <td class="right ex-mono-cell">${perf ? num(perf.sample, 0) : '—'}</td>
-        <td class="right ex-mono-cell">${perf ? (perf.sample ? `${num(perf.successRate, 1)}%` : '—') : '—'}</td>
-        <td class="right ex-mono-cell">${perf ? num(perf.score, 1) : '—'}</td>
-        <td class="center"><label class="ex-toggle"><input type="checkbox" data-toggle="enabled" data-id="${escapeHtml(
-          strategy.id,
-        )}" ${strategy.enabled ? 'checked' : ''} /></label></td>
-        <td class="center"><label class="ex-toggle"><input type="checkbox" data-toggle="autoExecute" data-id="${escapeHtml(
-          strategy.id,
-        )}" ${strategy.autoExecute ? 'checked' : ''} /></label></td>
-        <td class="right">${
-          strategy.runtime === 'external'
-            ? '<button type="button" class="ex-btn small" disabled title="External MetaTrader 5 driver: the bridge cannot replay it on bar history.">Not backtestable</button>'
-            : `<button type="button" class="ex-btn small" data-backtest="${escapeHtml(strategy.id)}">Backtest</button>`
-        }</td>
-        <td class="right">${
-          strategy.runtime === 'dsl' || strategy.runtime == null
-            ? `<button type="button" class="ex-btn small ghost" data-indicator="${escapeHtml(strategy.id)}" title="Signal-only MT5 indicator generated from these rules: entry, stop, target, management and alerts. No orders are sent.">Indicator</button>`
-            : `<button type="button" class="ex-btn small" disabled title="${
-                strategy.runtime === 'python'
-                  ? 'Python on_bar strategies cannot be translated to MQL5 automatically.'
-                  : 'External EAs place their own orders; export an indicator from a rule manifest.'
-              }">No indicator</button>`
-        }</td>
-        <td class="right">${
-          selectedStrategies.has(strategy.id)
-            ? `<button type="button" class="ex-btn small ghost" data-edit-strategy="${escapeHtml(
-                strategy.id,
-              )}" title="Load this strategy into the editor to change rules, symbols, timeframe, risk or stops, then save it again.">Edit</button>`
-            : ''
-        }${
-          selectedStrategies.has(strategy.id)
-            ? `<button type="button" class="ex-btn small danger" data-delete-strategy="${escapeHtml(
-                strategy.id,
-              )}" title="Delete this strategy from the registry. The audit log keeps the history.">Delete</button>`
-            : ''
-        }</td>
-      </tr>`;
-    })
-    .join('');
-}
 
 function renderStrategyPerformance(): void {
   const perf = performance;
@@ -1326,418 +1295,6 @@ function fillStrategySelects(): void {
         .join('');
     if (previous && strategies.some((strategy) => strategy.id === previous)) orderSelect.value = previous;
   }
-}
-
-const NON_MANIFEST_FIELDS = new Set(['performance', 'hasCode', 'source', 'createdAt', 'updatedAt']);
-
-/** Open the editor prefilled with a registry strategy so it can be changed and re-saved. */
-async function editStrategy(id: string): Promise<void> {
-  try {
-    const result = await api<{ strategy: Json }>(`/api/strategies/${encodeURIComponent(id)}`);
-    const row = result.strategy ?? {};
-    const manifest: Json = {};
-    for (const [key, value] of Object.entries(row)) {
-      if (!NON_MANIFEST_FIELDS.has(key)) manifest[key] = value;
-    }
-    // Re-register as disabled so it can be reviewed before trading again.
-    manifest.enabled = false;
-    manifest.autoExecute = false;
-    const area = el('stratManifest') as HTMLTextAreaElement | null;
-    if (!area) return;
-    const raw = JSON.stringify(manifest, null, 2);
-    area.value = raw;
-    stratFileName = '';
-    const kind = detectStrategyKind(raw);
-    setStrategyKind(kind);
-    const panel = el('stratAddPanel');
-    if (panel) panel.hidden = false;
-    const toggle = el('stratAddToggle') as HTMLButtonElement | null;
-    if (toggle) toggle.textContent = 'Hide editor';
-    toast(`Editing ${id}: the editor re-saves it as a disabled copy — backtest it, then enable it.`, 'ok');
-    panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } catch (err) {
-    showError(err);
-  }
-}
-
-/** Delete a strategy after an explicit confirmation. */
-async function deleteStrategy(id: string): Promise<void> {
-  const ok = window.confirm(
-    `Delete strategy "${id}" from the registry?\n\nIts pending signal tickets are dropped too. The audit log keeps the history. This cannot be undone.`,
-  );
-  if (!ok) return;
-  try {
-    await api(`/api/strategies/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    selectedStrategies.delete(id);
-    toast(`Strategy ${id} deleted.`, 'ok');
-    await refreshStrategies(true);
-    await poll();
-  } catch (err) {
-    showError(err);
-  }
-}
-
-async function toggleStrategy(id: string, field: 'enabled' | 'autoExecute', checked: boolean): Promise<void> {
-  const strategy = strategies.find((row) => row.id === id);
-  if (!strategy) return;
-  const enabled = field === 'enabled' ? checked : checked ? true : strategy.enabled;
-  const autoExecute = field === 'autoExecute' ? checked : strategy.autoExecute;
-  try {
-    await api(`/api/strategies/${encodeURIComponent(id)}/toggle`, {
-      method: 'POST',
-      body: { enabled, autoExecute },
-    });
-    toast(
-      autoExecute
-        ? `${id}: trading enabled with auto-execute. Fresh signals can route unattended.`
-        : enabled
-          ? `${id}: trading enabled. Signals will wait for your approval.`
-          : `${id}: trading disabled.`,
-      autoExecute ? 'bad' : 'ok',
-    );
-    await refreshStrategies(true);
-  } catch (err) {
-    showError(err);
-    await refreshStrategies(true);
-  }
-}
-
-async function syncStrategies(): Promise<void> {
-  try {
-    const result = await api<{ cloud: Json }>('/api/strategies/sync', { method: 'POST' });
-    const cloud = result.cloud ?? {};
-    toast(
-      cloud.ok
-        ? `Cloud sync complete · ${cloud.strategies ?? 0} strategies · ${cloud.signals ?? 0} signals · ${
-            cloud.decisions ?? 0
-          } decisions sent.`
-        : `Cloud sync failed: ${cloud.lastError ?? 'unknown error'}`,
-      cloud.ok ? 'ok' : 'bad',
-    );
-    await Promise.allSettled([refreshStrategies(true), poll()]);
-  } catch (err) {
-    showError(err);
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Strategy editor (bring your own strategy)                          */
-/* ------------------------------------------------------------------ */
-
-const STRATEGY_TEMPLATE = {
-  id: 'my-gold-cross',
-  name: 'My Gold EMA cross',
-  author: 'your name',
-  description: '20/50 EMA cross on gold with an ATR stop and a 2R target.',
-  symbols: ['XAUUSD'],
-  timeframe: 'H1',
-  direction: 'both',
-  entryLong: {
-    all: [{ type: 'ema_cross', fast: 20, slow: 50, direction: 'up' }],
-  },
-  entryShort: {
-    all: [{ type: 'ema_cross', fast: 20, slow: 50, direction: 'down' }],
-  },
-  exit: {
-    any: [{ type: 'ema_cross', fast: 20, slow: 50, direction: 'down' }],
-  },
-  stop: { type: 'atr', mult: 2 },
-  target: { type: 'atr', mult: 4 },
-  risk: { riskPct: 1, maxPositions: 1 },
-};
-
-function readManifestText(): string {
-  return ((el('stratManifest') as HTMLTextAreaElement | null)?.value ?? '').trim();
-}
-
-type StrategyKind = 'json' | 'python';
-
-interface PythonAnalysis {
-  ok: boolean;
-  mode: 'python' | 'external';
-  manifest: Json;
-  summary: Json;
-  imports: string[];
-  warnings: string[];
-  hooks: string[];
-  sourceFile: string | null;
-  registered?: Json | null;
-}
-
-let stratKind: StrategyKind = 'json';
-let stratAnalysis: PythonAnalysis | null = null;
-let stratFileName = '';
-
-/** Decide whether the loaded text is a JSON manifest or Python source. */
-function detectStrategyKind(text: string, filename = ''): StrategyKind {
-  const trimmed = text.trim();
-  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-    try {
-      const parsed = JSON.parse(trimmed) as Json;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const meta = parsed.metadata as Json | undefined;
-        const wrapsPython =
-          typeof parsed.source === 'string' ||
-          typeof parsed.code === 'string' ||
-          typeof parsed.strategy === 'string' ||
-          (meta &&
-            typeof meta === 'object' &&
-            String(meta.language ?? '').toLowerCase() === 'python');
-        if (wrapsPython) return 'python';
-        return 'json';
-      }
-    } catch {
-      // Malformed JSON — fall through to the filename/content guess.
-    }
-  }
-  if (filename.toLowerCase().endsWith('.json')) return 'json';
-  return 'python';
-}
-
-function setStrategyKind(kind: StrategyKind): void {
-  stratKind = kind;
-  const chip = el('stratMode');
-  if (chip) chip.textContent = kind === 'json' ? 'JSON manifest' : 'Python strategy';
-}
-
-function setStrategyStatus(html: string): void {
-  const status = el('stratAddStatus');
-  if (status) status.innerHTML = html;
-}
-
-function setStrategyFileName(name: string): void {
-  stratFileName = name;
-  const label = el('stratFileName');
-  if (!label) return;
-  label.textContent = name || 'No file loaded';
-  label.classList.toggle('loaded', Boolean(name));
-}
-
-function describeAnalysis(analysis: PythonAnalysis): string {
-  const summary = analysis.summary ?? {};
-  const bits: string[] = [];
-  bits.push(
-    analysis.mode === 'external'
-      ? '<b>External MetaTrader 5 driver</b>'
-      : '<b>Python strategy</b> · handled by the sandboxed <code>on_bar</code> runner',
-  );
-  bits.push(
-    `${escapeHtml(summary.name ?? '')} · <code>${escapeHtml(summary.id ?? '')}</code> · ` +
-      `${escapeHtml((summary.symbols ?? []).join(', '))} ${escapeHtml(summary.timeframe ?? '')} · ` +
-      `${num(summary.lines, 0)} lines`,
-  );
-  if (analysis.sourceFile) bits.push(`file: <code>${escapeHtml(analysis.sourceFile)}</code>`);
-  if (analysis.imports?.length) bits.push(`imports: ${escapeHtml(analysis.imports.join(', '))}`);
-  const warnings = (analysis.warnings ?? []).map((item) => escapeHtml(item));
-  if (warnings.length) bits.push(`<span class="ex-warn">${warnings.join('<br />')}</span>`);
-  return bits.join('<br />');
-}
-
-/** Turn a dropped/loaded file into editor text and analyse it. */
-async function handleStrategyFile(file: File): Promise<void> {
-  if (file.size > 1_500_000) {
-    toast('That file is larger than 1.5 MB — strategy files should be much smaller.', 'bad');
-    return;
-  }
-  setStrategyFileName(file.name);
-  const area = el('stratManifest') as HTMLTextAreaElement | null;
-  let text = '';
-  try {
-    text = await file.text();
-  } catch (err) {
-    toast(`Could not read the file: ${err instanceof Error ? err.message : String(err)}`, 'bad');
-    return;
-  }
-  if (area) area.value = text;
-  setStrategyKind(detectStrategyKind(text, file.name));
-  setStrategyStatus('Reading and checking the file…');
-  await validateStrategyInput();
-}
-
-/** Show a dragged string that is not a file (e.g. text dropped from an editor). */
-async function handleDroppedText(text: string): Promise<void> {
-  const area = el('stratManifest') as HTMLTextAreaElement | null;
-  if (area) area.value = text;
-  setStrategyFileName('');
-  setStrategyKind(detectStrategyKind(text, ''));
-  setStrategyStatus('Checking the dropped text…');
-  await validateStrategyInput();
-}
-
-function parseManifest(): Json | null {
-  const raw = readManifestText();
-  if (!raw) {
-    toast('Paste a JSON manifest first (or press "Insert example").', 'bad');
-    return null;
-  }
-  try {
-    const parsed = JSON.parse(raw) as Json;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('the manifest must be a JSON object');
-    }
-    return parsed;
-  } catch (err) {
-    toast(`Invalid JSON: ${err instanceof Error ? err.message : String(err)}`, 'bad');
-    return null;
-  }
-}
-
-async function validateJsonManifest(): Promise<void> {
-  const manifest = parseManifest();
-  if (!manifest) return;
-  try {
-    const result = await api<{ ok: boolean; id: string; warmupBars: number }>('/api/strategies/validate', {
-      method: 'POST',
-      body: { strategy: manifest },
-    });
-    toast(`Manifest is valid · ${result.id} · needs ${result.warmupBars} warm-up bars.`, 'ok');
-    setStrategyStatus(
-      `<b>JSON manifest valid</b> · <code>${escapeHtml(result.id)}</code> · needs ` +
-        `${num(result.warmupBars, 0)} warm-up bars. Register it, then backtest it.`,
-    );
-  } catch (err) {
-    // Surface the bridge's own explanation (e.g. "unknown condition type: …").
-    const message = err instanceof Error ? err.message : String(err);
-    toast(`Manifest rejected: ${message}`, 'bad');
-    setStrategyStatus(`<span class="ex-warn">Manifest rejected: ${escapeHtml(message)}</span>`);
-  }
-}
-
-async function analysePythonStrategy(): Promise<PythonAnalysis | null> {
-  const raw = readManifestText();
-  if (!raw) {
-    toast('Drop a Python file first.', 'bad');
-    return null;
-  }
-  try {
-    const analysis = await api<PythonAnalysis>('/api/strategies/python', {
-      method: 'POST',
-      body: { payload: raw, filename: stratFileName || undefined },
-    });
-    stratAnalysis = analysis;
-    setStrategyKind('python');
-    setStrategyStatus(describeAnalysis(analysis));
-    toast(
-      analysis.mode === 'external'
-        ? 'External MetaTrader 5 driver detected — it can be registered, but not backtested here.'
-        : 'Python strategy accepted — it will run in the bridge sandbox.',
-      analysis.mode === 'external' ? 'info' : 'ok',
-    );
-    return analysis;
-  } catch (err) {
-    stratAnalysis = null;
-    const message = err instanceof Error ? err.message : String(err);
-    toast(`Python strategy rejected: ${message}`, 'bad');
-    setStrategyStatus(`<span class="ex-warn">Python strategy rejected: ${escapeHtml(message)}</span>`);
-    return null;
-  }
-}
-
-async function validateStrategyInput(): Promise<void> {
-  if (!pairing.token) {
-    toast('Pair the bridge first — the editor validates against it.', 'bad');
-    return;
-  }
-  const raw = readManifestText();
-  if (!raw) {
-    toast('Drop a file or paste a strategy first.', 'bad');
-    return;
-  }
-  setStrategyKind(detectStrategyKind(raw, stratFileName));
-  if (stratKind === 'json') {
-    stratAnalysis = null;
-    await validateJsonManifest();
-    return;
-  }
-  await analysePythonStrategy();
-}
-
-async function registerStrategyInput(): Promise<void> {
-  if (!pairing.token) {
-    toast('Pair the bridge first, then register the strategy.', 'bad');
-    return;
-  }
-  const raw = readManifestText();
-  if (!raw) {
-    toast('Drop a file or paste a strategy first.', 'bad');
-    return;
-  }
-  setStrategyKind(detectStrategyKind(raw, stratFileName));
-
-  if (stratKind === 'python') {
-    try {
-      const analysis = await api<PythonAnalysis>('/api/strategies/python', {
-        method: 'POST',
-        body: {
-          payload: raw,
-          filename: stratFileName || undefined,
-          registerStrategy: true,
-        },
-      });
-      const saved = analysis.registered ?? null;
-      if (!saved) {
-        toast('The bridge accepted the file but did not confirm registration — check the strategy list.', 'bad');
-        return;
-      }
-      toast(
-        analysis.mode === 'external'
-          ? `Registered ${saved.name ?? saved.id} as an external Python driver. It is disabled and cannot be backtested here.`
-          : `Registered ${saved.name ?? saved.id}. It is disabled — backtest it, then enable it.`,
-        'ok',
-      );
-      setStrategyStatus(describeAnalysis(analysis));
-      await refreshStrategies(true);
-      closeStrategyEditor();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      toast(`Could not register the strategy: ${message}`, 'bad');
-      setStrategyStatus(`<span class="ex-warn">Could not register the strategy: ${escapeHtml(message)}</span>`);
-    }
-    return;
-  }
-
-  const manifest = parseManifest();
-  if (!manifest) return;
-  // Always register disabled so the strategy can be backtested before it can trade.
-  manifest.enabled = false;
-  manifest.autoExecute = false;
-  try {
-    const result = await api<{ ok: boolean; strategy: Json }>('/api/strategies', {
-      method: 'POST',
-      body: { strategy: manifest },
-    });
-    toast(`Strategy registered: ${result.strategy?.name ?? manifest.id}. It is disabled — backtest it, then enable it.`, 'ok');
-    await refreshStrategies(true);
-    closeStrategyEditor();
-  } catch (err) {
-    showError(err);
-  }
-}
-
-function closeStrategyEditor(): void {
-  const panel = el('stratAddPanel');
-  if (panel) panel.hidden = true;
-  const button = el('stratAddToggle') as HTMLButtonElement | null;
-  if (button) button.textContent = 'Show editor';
-}
-
-function loadTemplateManifest(): void {
-  const area = el('stratManifest') as HTMLTextAreaElement | null;
-  if (!area) return;
-  area.value = JSON.stringify(STRATEGY_TEMPLATE, null, 2);
-  stratAnalysis = null;
-  setStrategyKind('json');
-  setStrategyFileName('');
-  area.focus();
-}
-
-function toggleStrategyEditor(): void {
-  const panel = el('stratAddPanel');
-  if (!panel) return;
-  const button = el('stratAddToggle') as HTMLButtonElement;
-  panel.hidden = !panel.hidden;
-  button.textContent = panel.hidden ? 'Show editor' : 'Hide editor';
-  if (!panel.hidden && !readManifestText()) loadTemplateManifest();
 }
 
 /* ------------------------------------------------------------------ */
@@ -2300,21 +1857,61 @@ function signalTicket(signal: SignalRow): string {
   return lines.filter(Boolean).join('\n');
 }
 
+/** Owner Pine rules are evaluated server-side; only signal tickets come back. */
+async function loadPineSignals(): Promise<void> {
+  try {
+    const res = await fetch('/api/pine/signals', {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { accept: 'application/json' },
+    });
+    if (!res.ok) return;
+    const payload = (await res.json()) as { signals?: SignalRow[] };
+    const incoming = payload.signals ?? [];
+    const known = new Set<string>();
+    try {
+      const raw = JSON.parse(localStorage.getItem('vaelor_seen_pine_signals') ?? '[]') as string[];
+      if (Array.isArray(raw)) raw.forEach((id) => known.add(id));
+    } catch {
+      /* storage unavailable */
+    }
+    const fresh = incoming.filter((s) => s.id && !known.has(s.id)).slice(0, 2);
+    if (fresh.length) {
+      fresh.forEach((s) => known.add(s.id));
+      try {
+        localStorage.setItem('vaelor_seen_pine_signals', JSON.stringify([...known].slice(-200)));
+      } catch {
+        /* storage unavailable */
+      }
+      for (const s of fresh) {
+        toast(`${s.strategyName ?? s.strategyId}: ${s.side.toUpperCase()} signal at ${s.entry}`, 'ok');
+      }
+    }
+    pineSignals = incoming;
+    renderSignals();
+  } catch {
+    /* owner-rule signals are optional; bridge signals keep working */
+  }
+}
+
 function renderSignals(): void {
   const body = el('signalsBody');
   if (!body) return;
-  $('signalCount').textContent = `${signals.length} pending`;
+  const rows = [...pineSignals, ...signals];
+  $('signalCount').textContent = `${rows.length} pending`;
   const propSafe = Boolean(status?.safety?.propSafe);
   if (el('signalModeChip')) {
     $('signalModeChip').textContent = propSafe ? 'signal-only lock' : 'signals · orders allowed';
   }
-  if (!signals.length) {
-    body.innerHTML = '<tr><td colspan="10" class="ex-empty">No pending signals. Enable a rule strategy and a ticket appears here on the next closed bar.</td></tr>';
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="10" class="ex-empty">No pending signals. Owner Pine rules and enabled bridge strategies produce tickets here on the next closed bar.</td></tr>';
     return;
   }
-  body.innerHTML = signals
+  body.innerHTML = rows
     .map(
-      (signal) => `<tr>
+      (signal) => {
+        const ownerRule = signal.id.startsWith('pine:');
+        return `<tr>
         <td class="ex-mono-cell">${stamp(signal.createdAt)}${
           signal.timeframe ? `<span class="sub">${escapeHtml(signal.timeframe)}</span>` : ''
         }</td>
@@ -2336,14 +1933,19 @@ function renderSignals(): void {
           <button type="button" class="ex-btn small ghost" data-signal="copy" data-id="${escapeHtml(
             signal.id,
           )}" title="Copy the ticket (entry, stop, target, lots, plan) for MetaTrader 5.">Copy</button>
-          <button type="button" class="ex-btn small primary" data-signal="approve" data-id="${escapeHtml(
-            signal.id,
-          )}" ${propSafe ? 'disabled title="Signal-only lock is on: the bridge refuses opening orders."' : ''}>Approve</button>
-          <button type="button" class="ex-btn small danger" data-signal="reject" data-id="${escapeHtml(
-            signal.id,
-          )}">Reject</button>
+          ${
+            ownerRule
+              ? '<span class="ex-tag">owner rule · signal only</span>'
+              : `<button type="button" class="ex-btn small primary" data-signal="approve" data-id="${escapeHtml(
+                  signal.id,
+                )}" ${propSafe ? 'disabled title="Signal-only lock is on: the bridge refuses opening orders."' : ''}>Approve</button>
+                 <button type="button" class="ex-btn small danger" data-signal="reject" data-id="${escapeHtml(
+                   signal.id,
+                 )}">Reject</button>`
+          }
         </td>
-      </tr>`,
+      </tr>`;
+      },
     )
     .join('');
 }
@@ -2351,7 +1953,7 @@ function renderSignals(): void {
 async function signalAction(id: string, action: 'approve' | 'reject' | 'copy'): Promise<void> {
   try {
     if (action === 'copy') {
-      const signal = signals.find((row) => row.id === id);
+      const signal = [...pineSignals, ...signals].find((row) => row.id === id);
       if (!signal) return;
       await navigator.clipboard.writeText(signalTicket(signal));
       toast('Signal ticket copied — paste it into your MT5 order window.', 'ok');
@@ -2405,43 +2007,6 @@ async function togglePropSafe(): Promise<void> {
     await poll();
   } catch (err) {
     input.checked = !input.checked;
-    showError(err);
-  }
-}
-
-async function downloadIndicator(id: string): Promise<void> {
-  // Membership · MT5 indicator export is subscription only.
-  const vmInd = (window as unknown as { VaelorMembership?: { can: (f: string) => boolean; openFeatureLock: (f: string) => void } }).VaelorMembership;
-  if (!vmInd?.can || !vmInd.can('indicator_download')) {
-    vmInd?.openFeatureLock?.('indicator_download');
-    return;
-  }
-  try {
-    const response = await fetch(
-      `${pairing.url.replace(/\/+$/, '')}/api/strategies/${encodeURIComponent(id)}/indicator.mq5`,
-      { headers: { 'x-bridge-token': pairing.token } },
-    );
-    if (!response.ok) {
-      let message = `HTTP ${response.status}`;
-      try {
-        const body = await response.json();
-        message = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail ?? body);
-      } catch {
-        /* plain text */
-      }
-      throw new Error(message);
-    }
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${id}-vaelor-signal.mq5`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    toast(`${id}: signal-only MT5 indicator downloaded. Attach it to the chart; it never sends orders.`, 'ok');
-  } catch (err) {
     showError(err);
   }
 }
@@ -2592,7 +2157,8 @@ function forgetBridge(): void {
   $('positionsBody').innerHTML =
     '<tr><td colspan="11" class="ex-empty">No positions. Connect a terminal to see your live book.</td></tr>';
   $('signalsBody').innerHTML = '<tr><td colspan="10" class="ex-empty">No pending signals.</td></tr>';
-  $('strategiesBody').innerHTML = '<tr><td colspan="12" class="ex-empty">No strategies registered yet.</td></tr>';
+  const strategyBody = el('strategiesBody');
+  if (strategyBody) strategyBody.innerHTML = '<tr><td colspan="12" class="ex-empty">No strategies registered yet.</td></tr>';
   $('perfBody').innerHTML = '<tr><td colspan="9" class="ex-empty">No measured results yet — run a backtest.</td></tr>';
   $('auditBody').innerHTML = '<tr><td colspan="5" class="ex-empty">Nothing logged yet.</td></tr>';
   if (el('bridgeToken')) (el('bridgeToken') as HTMLInputElement).value = '';
@@ -2696,55 +2262,6 @@ function wire(): void {
       })
       .catch(showError);
   });
-  $('syncStrategiesBtn').addEventListener('click', () => void syncStrategies());
-
-  // Strategy editor
-  $('stratAddToggle').addEventListener('click', toggleStrategyEditor);
-  $('stratTemplateBtn').addEventListener('click', loadTemplateManifest);
-  $('stratValidateBtn').addEventListener('click', () => void validateStrategyInput());
-  $('stratRegisterBtn').addEventListener('click', () => void registerStrategyInput());
-  $('stratFile').addEventListener('change', (event) => {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (file) void handleStrategyFile(file);
-    input.value = '';
-  });
-  const area = el('stratManifest') as HTMLTextAreaElement | null;
-  if (area) {
-    area.addEventListener('input', () => {
-      stratAnalysis = null;
-      setStrategyKind(detectStrategyKind(area.value, stratFileName));
-    });
-  }
-  const drop = el('stratDrop');
-  const panel = el('stratAddPanel');
-  if (drop) {
-    drop.addEventListener('click', () => (el('stratFile') as HTMLInputElement | null)?.click());
-  }
-  if (panel) {
-    const clearDrag = () => drop?.classList.remove('dragging');
-    ['dragenter', 'dragover'].forEach((name) => {
-      panel.addEventListener(name, (event) => {
-        event.preventDefault();
-        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-        drop?.classList.add('dragging');
-      });
-    });
-    ['dragleave', 'dragend'].forEach((name) => panel.addEventListener(name, clearDrag));
-    panel.addEventListener('drop', (event) => {
-      event.preventDefault();
-      clearDrag();
-      const files = event.dataTransfer?.files;
-      if (files && files.length) {
-        void handleStrategyFile(files[0]);
-        return;
-      }
-      const text = event.dataTransfer?.getData('text/plain') ?? '';
-      if (text.trim()) void handleDroppedText(text);
-    });
-    if (!panel.hidden && !readManifestText()) loadTemplateManifest();
-  }
-
   // Terminal connect (delegated: rows are re-rendered)
   $('terminalList').addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-terminal]');
@@ -2859,55 +2376,6 @@ function wire(): void {
     const row = button.closest('tr');
     if (Number.isFinite(ticket) && row) void positionAction(ticket, action, row);
   });
-  $('strategiesBody').addEventListener('click', (event) => {
-    const deleteBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-delete-strategy]');
-    if (deleteBtn) {
-      const id = deleteBtn.getAttribute('data-delete-strategy');
-      if (id) void deleteStrategy(id);
-      return;
-    }
-    const editBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-edit-strategy]');
-    if (editBtn) {
-      const id = editBtn.getAttribute('data-edit-strategy');
-      if (id) void editStrategy(id);
-      return;
-    }
-    const indicator = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-indicator]');
-    if (indicator) {
-      const sid = indicator.getAttribute('data-indicator');
-      if (sid) void downloadIndicator(sid);
-      return;
-    }
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-backtest]');
-    if (!button) return;
-    const id = button.getAttribute('data-backtest');
-    const select = el('btStrategy') as HTMLSelectElement | null;
-    if (id && select) {
-      select.value = id;
-      const strategy = strategies.find((row) => row.id === id);
-      if (strategy) {
-        const symbol = (el('btSymbol') as HTMLInputElement)?.value;
-        if (!symbol) $('btSymbol').setAttribute('value', selectedSymbol);
-      }
-    }
-    document.getElementById('backtest')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-  $('strategiesBody').addEventListener('change', (event) => {
-    const selectBox = (event.target as HTMLInputElement).closest<HTMLInputElement>('[data-select-strategy]');
-    if (selectBox) {
-      const id = selectBox.getAttribute('data-select-strategy');
-      if (id) {
-        if (selectBox.checked) selectedStrategies.add(id);
-        else selectedStrategies.delete(id);
-        renderStrategies();
-      }
-      return;
-    }
-    const input = event.target as HTMLInputElement;
-    const field = input.getAttribute('data-toggle') as 'enabled' | 'autoExecute' | null;
-    const id = input.getAttribute('data-id');
-    if (field && id) void toggleStrategy(id, field, input.checked);
-  });
   $('signalsBody').addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-signal]');
     if (!button) return;
@@ -2990,6 +2458,8 @@ function applyConnectHash(): boolean {
 }
 
 function init(): void {
+  void loadPineSignals();
+  window.setInterval(() => void loadPineSignals(), 30_000);
   loadPairing();
   const autoPaired = applyConnectHash();
   (el('bridgeUrl') as HTMLInputElement).value = pairing.url || DEFAULT_URL;

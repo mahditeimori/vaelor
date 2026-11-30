@@ -354,3 +354,38 @@
   border: 1px solid rgba(124, 92, 255, 0.45); color: #fff;
   box-shadow: 0 8px 22px rgba(124, 92, 255, 0.25);
 }
+
+/* Member dashboard — strategy notifications and Pine signal tickets. */
+.md-notices { margin: 22px 0; }
+.md-notice-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.md-notice {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 14px 16px; border-radius: var(--saas-radius);
+  border: 1px solid var(--saas-border);
+  background: rgba(255, 255, 255, 0.02);
+}
+.md-notice b { display: block; font-size: 0.9rem; color: var(--saas-text); }
+.md-notice p { margin: 4px 0 0; font-size: 0.76rem; line-height: 1.55; color: var(--saas-muted); }
+.md-notice-time { display: block; margin-top: 6px; font-family: var(--mono); font-size: 0.62rem; color: var(--saas-faint); }
+.md-notice-kind {
+  flex: 0 0 auto; padding: 4px 9px; border-radius: 999px;
+  border: 1px solid rgba(124, 92, 255, 0.4); background: rgba(124, 92, 255, 0.12);
+  color: var(--saas-accent-2); font-family: var(--mono); font-size: 0.58rem;
+  letter-spacing: 0.1em; text-transform: uppercase;
+}
+.md-notice-empty { margin: 0; font-family: var(--mono); font-size: 0.72rem; color: var(--saas-faint); }
+.md-toast-host { position: fixed; right: 20px; bottom: 20px; z-index: 80; display: flex; flex-direction: column; gap: 10px; max-width: min(380px, calc(100vw - 40px)); }
+.md-toast {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 14px 16px; border-radius: 14px;
+  border: 1px solid rgba(124, 92, 255, 0.5);
+  background: rgba(18, 18, 26, 0.97); color: var(--saas-text);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55), 0 0 40px rgba(124, 92, 255, 0.18);
+  transition: opacity 0.25s ease;
+}
+.md-toast > i { color: var(--saas-accent-2); margin-top: 2px; }
+.md-toast b { display: block; font-size: 0.86rem; }
+.md-toast span { display: block; margin-top: 4px; font-size: 0.74rem; line-height: 1.5; color: var(--saas-muted); }
+.md-toast button { margin-left: auto; background: transparent; border: 0; color: var(--saas-faint); cursor: pointer; }
+.md-toast button:hover { color: var(--saas-text); }
+@media (max-width: 600px) { .md-toast-host { left: 16px; right: 16px; max-width: none; } }

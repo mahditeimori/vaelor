@@ -7,6 +7,7 @@
  * audit log, and the owner feature/strategy catalogs.
  */
 import { getPlan, getSubscription, getUsers, setSubscription, type Tier } from './membership';
+import { compilePine, detectStrategyLanguage, type StrategyLanguage } from '../lib/pine';
 
 const ACCESS_KEY = 'VAELOR-OWNER';
 const UNLOCK_KEY = 'vaelor.owner.unlocked';
@@ -1024,6 +1025,11 @@ interface OwnerStrategy {
   strategyId: string;
   visibleTiers: string[];
   addedAt: number;
+  language?: StrategyLanguage;
+  symbol?: string;
+  interval?: string;
+  hasPrivateSource?: boolean;
+  ruleSummary?: string;
 }
 
 const OWNER_TIERS: Tier[] = ['free', 'operator', 'desk'];
@@ -1152,8 +1158,12 @@ function renderOwnerStrategies(list: OwnerStrategy[]): void {
     .map((s) => {
       const visibleLabel = s.visibleTiers.length ? `Visible to ${s.visibleTiers.join('/')}` : 'Visible to everyone';
       return `<div class="o-strategy">
-        <div class="o-strategy-meta"><b>${esc(s.title)}</b><span>${esc(s.strategyId)}</span><span>${esc(visibleLabel)} · added ${formatDate(s.addedAt)}</span></div>
+        <div class="o-strategy-meta"><b>${esc(s.title)}</b><span>${esc(s.strategyId)}</span><span>${esc(
+          String(s.language ?? 'json').toUpperCase(),
+        )} · ${esc(s.symbol ?? 'gold')} / ${esc(s.interval ?? '15m')}</span><span>${esc(visibleLabel)} · added ${formatDate(s.addedAt)}</span></div>
         ${s.description ? `<div class="o-sub">${esc(s.description)}</div>` : ''}
+        ${s.ruleSummary ? `<div class="o-sub">${esc(s.ruleSummary)}</div>` : ''}
+        <span class="o-tag">Source private · members cannot download</span>
         <div class="o-strategy-actions">
           <span class="o-kebab"><button type="button" class="o-btn small">⋮</button><span class="o-kebab-menu">
             <button data-strategy-action="edit" data-title="${esc(s.title)}">Edit</button>
@@ -1195,7 +1205,17 @@ function editStrategyPrompt(current?: OwnerStrategy): void {
   void ownerFetchJson('/api/owner/strategies', {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ strategy: { title: title.trim(), description: current.description, strategyId: current.strategyId, visibleTiers: visible } }),
+    body: JSON.stringify({
+      mode: 'update',
+      strategy: {
+        title: title.trim(),
+        description: current.description,
+        strategyId: current.strategyId,
+        visibleTiers: visible,
+        symbol: current.symbol ?? 'gold',
+        interval: current.interval ?? '15m',
+      },
+    }),
   }).then(() => {
     toast(`Strategy "${title.trim()}" updated.`);
     void loadOwnerStrategies();
@@ -1248,48 +1268,200 @@ async function addCapability(): Promise<void> {
   void loadOwnerFeatures();
 }
 
-async function addStrategy(): Promise<void> {
-  const form = $<HTMLFormElement>('addStrategyForm');
-  if (!form) return;
-  const title = fieldValue('stratTitle');
-  if (!title) {
-    toast('Give the strategy a title first.');
+const PINE_EXAMPLE = `//@version=5
+strategy("Gold EMA Cross", overlay=true)
+fast = ta.ema(close, 9)
+slow = ta.ema(close, 21)
+longSignal = ta.crossover(fast, slow)
+stop_atr = 1.5
+target_atr = 2.5
+if longSignal
+    strategy.entry("Long", strategy.long)
+`;
+
+function uploadField(id: string): string {
+  return fieldValue(id);
+}
+
+function uploadSource(): string {
+  return ($<HTMLTextAreaElement>('strategyUploadSource')?.value ?? '').trim();
+}
+
+function uploadFilename(): string {
+  return ($<HTMLInputElement>('strategyUploadFile')?.files?.[0]?.name ?? '').trim();
+}
+
+function setUploadStatus(message: string, ok = false): void {
+  const status = $('strategyUploadStatus');
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle('is-ok', ok);
+  status.classList.toggle('is-error', !ok && message.length > 0);
+}
+
+function syncUploadLanguage(): void {
+  const chip = $('strategyUploadLanguage');
+  if (!chip) return;
+  const language = detectStrategyLanguage(uploadSource(), uploadFilename());
+  chip.textContent = `${language.toUpperCase()} · private`;
+}
+
+async function loadUploadFile(file: File): Promise<void> {
+  if (file.size > 200_000) {
+    setUploadStatus('That file is too large. The owner limit is 200 KB.');
     return;
+  }
+  const text = await file.text();
+  const area = $<HTMLTextAreaElement>('strategyUploadSource');
+  const label = $('strategyUploadName');
+  if (area) area.value = text;
+  if (label) label.textContent = file.name;
+  syncUploadLanguage();
+  validateUpload();
+  if (!uploadField('strategyUploadTitle')) {
+    const title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+    const input = $<HTMLInputElement>('strategyUploadTitle');
+    if (input) input.value = title;
+  }
+}
+
+function validateUpload(): void {
+  const source = uploadSource();
+  const language = detectStrategyLanguage(source, uploadFilename());
+  syncUploadLanguage();
+  if (!source) {
+    setUploadStatus('Load a strategy file or paste source before validating.');
+    return;
+  }
+  if (language === 'pine') {
+    const result = compilePine(source);
+    setUploadStatus(
+      result.ok && result.rule
+        ? `Pine rule OK — ${result.summary} Members only see the signal ticket, never this source.`
+        : `Pine rule rejected: ${result.errors.join(' ')}`,
+      result.ok,
+    );
+    return;
+  }
+  if (language === 'json') {
+    try {
+      const parsed = JSON.parse(source) as { id?: string; name?: string };
+      setUploadStatus(`JSON manifest OK — ${parsed.id ?? parsed.name ?? 'unnamed strategy'}. Source stays private.`, true);
+    } catch (err) {
+      setUploadStatus(`Invalid JSON: ${err instanceof Error ? err.message : 'parse error'}`);
+    }
+    return;
+  }
+  setUploadStatus(`${language.toUpperCase()} source accepted. It stays in the private vault; published signals are rule-derived.`, true);
+}
+
+async function publishStrategy(): Promise<void> {
+  const form = $<HTMLFormElement>('strategyUploadForm');
+  if (!form) return;
+  const title = uploadField('strategyUploadTitle');
+  if (!title) {
+    setUploadStatus('Give the strategy a title.');
+    return;
+  }
+  const source = uploadSource();
+  if (!source) {
+    setUploadStatus('Load a strategy file or paste source first.');
+    return;
+  }
+  const language = detectStrategyLanguage(source, uploadFilename());
+  if (language === 'pine') {
+    const compiled = compilePine(source);
+    if (!compiled.ok) {
+      setUploadStatus(`Pine rule rejected: ${compiled.errors.join(' ')}`);
+      return;
+    }
   }
   const visibleTiers: string[] = [];
   form.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((box) => {
     if (box.checked) visibleTiers.push(box.value);
   });
-  const payload = {
-    strategy: {
-      title,
-      description: fieldValue('stratDesc'),
-      strategyId: fieldValue('stratId'),
-      visibleTiers,
-    },
-  };
+
   const ok = await ownerFetchJson<{ ok?: boolean }>('/api/owner/strategies', {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      language,
+      source,
+      strategy: {
+        title,
+        description: uploadField('strategyUploadDesc'),
+        strategyId: uploadField('strategyUploadId'),
+        visibleTiers,
+        symbol: uploadField('strategyUploadSymbol') || 'gold',
+        interval: ($<HTMLSelectElement>('strategyUploadInterval')?.value ?? '15m'),
+      },
+    }),
   });
   if (!ok?.ok) {
-    toast('Strategy could not be saved.');
+    setUploadStatus('Publish failed. Check the source and try again.');
     return;
   }
-  toast('Strategy added — members see it from their dashboards.');
+  const label = $('strategyUploadName');
+  if (label) label.textContent = 'No file loaded';
   form.reset();
+  syncUploadLanguage();
+  setUploadStatus(`Published "${title}". Members received a dashboard notification and it is in the strategy list.`, true);
+  toast(`Strategy "${title}" published — members notified.`);
   void loadOwnerStrategies();
+}
+
+function attachStrategyUpload(): void {
+  const form = $<HTMLFormElement>('strategyUploadForm');
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void publishStrategy();
+  });
+  $('strategyUploadValidate')?.addEventListener('click', validateUpload);
+  $('strategyUploadExample')?.addEventListener('click', () => {
+    const area = $<HTMLTextAreaElement>('strategyUploadSource');
+    if (area) area.value = PINE_EXAMPLE;
+    const title = $<HTMLInputElement>('strategyUploadTitle');
+    if (title && !title.value) title.value = 'Gold EMA Cross';
+    const id = $<HTMLInputElement>('strategyUploadId');
+    if (id && !id.value) id.value = 'gold-ema-cross';
+    const label = $('strategyUploadName');
+    if (label) label.textContent = 'pine-example.pine';
+    syncUploadLanguage();
+    validateUpload();
+  });
+  $<HTMLInputElement>('strategyUploadFile')?.addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) void loadUploadFile(file);
+    input.value = '';
+  });
+  const drop = $('strategyUploadDrop');
+  if (drop) {
+    drop.addEventListener('click', (event) => {
+      if ((event.target as HTMLElement).closest('label')) return;
+      $<HTMLInputElement>('strategyUploadFile')?.click();
+    });
+    ['dragenter', 'dragover'].forEach((name) => {
+      drop.addEventListener(name, (event) => {
+        event.preventDefault();
+        drop.classList.add('dragging');
+      });
+    });
+    ['dragleave', 'dragend'].forEach((name) => drop.addEventListener(name, () => drop.classList.remove('dragging')));
+    drop.addEventListener('drop', (event) => {
+      event.preventDefault();
+      drop.classList.remove('dragging');
+      const file = event.dataTransfer?.files?.[0];
+      if (file) void loadUploadFile(file);
+    });
+  }
+  syncUploadLanguage();
 }
 
 function attachOwnerManagerForms(): void {
   $('addCapabilityForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
     void addCapability();
-  });
-  $('addStrategyForm')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    void addStrategy();
   });
   $('oFeatureSearch')?.addEventListener('input', () => void loadOwnerFeatures());
   $('oStrategySearch')?.addEventListener('input', () => void loadOwnerStrategies());
@@ -1334,6 +1506,7 @@ function mountConsole(): void {
   void loadOwnerFeatures();
   void loadOwnerStrategies();
   attachOwnerManagerForms();
+  attachStrategyUpload();
   attachNavAndSearch();
   const refresh = $('oRefresh');
   refresh?.addEventListener('click', () => {
