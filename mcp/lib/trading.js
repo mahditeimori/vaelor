@@ -201,10 +201,13 @@ export function validateStrategy(raw) {
   validateGroup(manifest.entryShort, 'entryShort', errors);
   validateGroup(manifest.exit, 'exit', errors);
 
-  if (!manifest.entry && !manifest.entryLong && !manifest.entryShort) {
+  const isPython = manifest.language === 'python' || manifest.runtime === 'python';
+  // Python strategies carry their logic in `code` and are replayed by the
+  // bridge's sandboxed runner, so they need no declarative entry group.
+  if (!isPython && !manifest.entry && !manifest.entryLong && !manifest.entryShort) {
     errors.push('provide entry, entryLong or entryShort');
   }
-  if (manifest.entry && manifest.direction === 'both') {
+  if (!isPython && manifest.entry && manifest.direction === 'both') {
     errors.push('direction=both needs entryLong and entryShort (or set direction)');
   }
 

@@ -29,6 +29,7 @@ import {
   readJson,
   requestIp,
   sameOriginError,
+  fetchWithTimeout,
 } from '../auth/_lib';
 import { compilePine, detectStrategyLanguage, type PineRule, type StrategyLanguage } from '../../../src/lib/pine';
 import { compileProgram } from '../../../src/lib/pine/index';
@@ -42,6 +43,8 @@ const MAX_SOURCE_CHARS = 200_000;
 const MAX_PINE_CHARS = 40_000;
 const TIER_VALUES = ['free', 'operator', 'desk'];
 const INTERVALS = ['15m', '30m', '1h', '1d', '1wk'];
+/** Vaelor Worker strategy registry (collaboration layer for the execution desk). */
+const WORKER = 'https://trading-llc-mcp.mahdi-t8256.workers.dev';
 
 export interface Strategy {
   title: string;
@@ -218,6 +221,48 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     programJson ? env.AUTH.put(`strategy:program:${id}`, programJson) : env.AUTH.delete(`strategy:program:${id}`),
   ]);
 
+  // Forward Python strategies to the execution desk registry (the bridge
+  // pulls them via cloud sync). Never fails the site publish: a forward error
+  // is surfaced as a `cloud` status so the owner can retry.
+  let cloud: { ok: boolean; error?: string } | undefined;
+  if (language === 'python') {
+    const workerOrigin = (env.MCP_WORKER_ORIGIN ?? WORKER).replace(/\/+$/, '');
+    try {
+      const forward = await fetchWithTimeout(
+        `${workerOrigin}/api/strategies`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            strategy: {
+              ...strategy,
+              code: source,
+              language,
+              runtime: 'python',
+            },
+            source: 'owner',
+          }),
+        },
+        { timeoutMs: 8_000, retries: 1 },
+      );
+      if (!forward.ok) {
+        const text = await forward.text().catch(() => '');
+        cloud = {
+          ok: false,
+          error: `worker ${forward.status}${text ? ': ' + text.slice(0, 200) : ''}`,
+        };
+      } else {
+        cloud = { ok: true };
+      }
+    } catch (err) {
+      cloud = {
+        ok: false,
+        error: err instanceof Error ? err.message.slice(0, 200) : 'forward_failed',
+      };
+      console.warn('owner strategy forward to execution desk failed', cloud.error);
+    }
+  }
+
   const next = existing
     ? current.map((s) => (s.strategyId === id ? strategy : s))
     : [...current, strategy].slice(-MAX_STRATEGIES);
@@ -238,7 +283,13 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   }
 
   console.log(`owner strategy ${existing ? 'updated' : 'uploaded'}: ${title} (${language}) by ${context.user.id}`);
-  return json({ ok: true, strategy: publicStrategy(strategy, 'owner'), strategies: next.map((s) => publicStrategy(s, 'owner')) });
+  const responseBody: { ok: true; strategy: Strategy; strategies: Strategy[]; cloud?: { ok: boolean; error?: string } } = {
+    ok: true,
+    strategy: publicStrategy(strategy, 'owner'),
+    strategies: next.map((s) => publicStrategy(s, 'owner')),
+  };
+  if (cloud !== undefined) responseBody.cloud = cloud;
+  return json(responseBody);
 };
 
 interface DeleteBody {

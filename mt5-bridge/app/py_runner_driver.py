@@ -363,6 +363,7 @@ def run(request):
     pending = None
     trades = []
     curve = []
+    last_signal: dict | None = None
 
     def atr_at(index, period=14):
         series = cache.get(("atr", period))
@@ -532,6 +533,7 @@ def run(request):
             }
 
         if signal:
+            last_signal = signal
             action = signal.get("action")
             if position is not None:
                 if action in {"close", "exit", "flat", "sell_close", "buy_close"}:
@@ -563,6 +565,7 @@ def run(request):
         "trades": trades,
         "curve": curve,
         "warmup": warmup,
+        "signal": last_signal,
         "logs": logs,
         "meta": {"name": meta.get("name"), "id": meta.get("id")},
     }

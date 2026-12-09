@@ -884,7 +884,7 @@ class TradingEngine:
         """Pending strategy signals stop being actionable after two bars."""
         now = int(time.time())
         for signal in self.store.list_signals("pending", 200):
-            if signal.get("source") != "strategy":
+            if signal.get("source") not in {"strategy", "python"}:
                 continue
             bar_time = int(signal.get("barTime") or 0)
             step = TF_MINUTES.get(str(signal.get("timeframe") or "H1"), 60) * 60

@@ -12,10 +12,14 @@ the rule set the user measured, not a second interpretation of it.
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
 import time
 from typing import Any
 
-from .models import TF_MINUTES, StrategyManifest
+from .models import TF_MINUTES, StrategyManifest, now_iso
 from .providers import Provider, spec_for
 from .strategies import EvalContext, entry_side, validate_strategy, warmup_bars
 
@@ -82,9 +86,17 @@ class SignalFeed:
         for row in strategies:
             if not row.get("enabled"):
                 continue
-            if row.get("runtime") in {"external", "python"}:
-                # External drivers trade themselves; Python on_bar strategies
-                # are replayed by the backtest runner, not evaluated live here.
+            if row.get("runtime") == "external":
+                # External drivers trade themselves; the bridge never replays them.
+                continue
+            if row.get("runtime") == "python":
+                for symbol in row.get("symbols") or []:
+                    try:
+                        signal = self._signal_for_python(row, symbol, now)
+                    except Exception:
+                        continue
+                    if signal:
+                        created.append(signal)
                 continue
             try:
                 manifest = validate_strategy(
@@ -196,6 +208,157 @@ class SignalFeed:
             "note": note,
             "createdAt": _iso(now),
         }
+
+
+    def _signal_for_python(self, row: dict, symbol: str, now: int) -> dict | None:
+        """Evaluate a sandboxed Python on_bar strategy on the last closed bar.
+
+        Replays the strategy over closed-bar history in an isolated subprocess
+        and returns the signal produced on the last closed bar, if any. The
+        strategy source never leaves this process and is never sent to a
+        member's browser.
+        """
+        code = row.get("code")
+        if not code:
+            return None
+        tf = str(row.get("timeframe") or "H1").upper()
+        step = TF_MINUTES.get(tf, 60) * 60
+        start = now - max(200 * step, 7 * 86400)
+        bars = self.provider.rates(symbol, tf, start, now)
+        if len(bars) < 60:
+            return None
+        # Evaluate on the last fully closed bar (exclude the forming candle).
+        closed_bars = bars[:-1]
+        if len(closed_bars) < 60:
+            return None
+        bar_time = int(closed_bars[-1]["time"])
+        if now > bar_time + max(3600, 2 * step):
+            return None
+
+        risk = row.get("risk") or {}
+        risk_pct = float(risk.get("riskPct") or 1.0)
+        max_lots = float(risk.get("maxLots") or 100.0)
+        spec = spec_for(symbol)
+        quote = self.provider.quote(symbol)
+
+        driver = os.path.join(os.path.dirname(os.path.abspath(__file__)), "py_runner_driver.py")
+        payload = {
+            "code": code,
+            "bars": [
+                {
+                    "time": int(b["time"]),
+                    "open": float(b["open"]),
+                    "high": float(b["high"]),
+                    "low": float(b["low"]),
+                    "close": float(b["close"]),
+                    "volume": float(b.get("volume") or 0.0),
+                }
+                for b in closed_bars
+            ],
+            "symbol": {
+                "symbol": spec.symbol,
+                "contract": float(spec.contract),
+                "pip": float(spec.pip),
+                "digits": int(spec.digits),
+            },
+            "timeframe": tf,
+            "initialBalance": 10_000.0,
+            "riskPct": risk_pct,
+            "defaultRiskPct": risk_pct,
+            "maxLots": max_lots,
+            "spreadPips": float(spec.spread_pips),
+            "commissionPerLot": 0.0,
+            "leverage": 100,
+        }
+        try:
+            completed = subprocess.run(
+                [sys.executable, "-I", driver],
+                input=json.dumps(payload),
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        except Exception:
+            return None
+        if not completed.stdout.strip():
+            return None
+        try:
+            result = json.loads(completed.stdout)
+        except Exception:
+            return None
+        if not result.get("ok"):
+            return None
+        signal = result.get("signal")
+        if not signal or not isinstance(signal, dict):
+            return None
+        side = str(signal.get("side") or "").lower()
+        if side not in ("buy", "sell"):
+            return None
+        entry = float(quote["ask"] if side == "buy" else quote["bid"])
+
+        atr_value = self._atr(closed_bars)
+        sl = signal.get("sl")
+        tp = signal.get("tp")
+        stop_atr = signal.get("stop_atr")
+        target_atr = signal.get("target_atr")
+        if sl is None and stop_atr is not None and atr_value is not None:
+            sl = entry - float(stop_atr) * atr_value if side == "buy" else entry + float(stop_atr) * atr_value
+        if tp is None and target_atr is not None and atr_value is not None:
+            tp = entry + float(target_atr) * atr_value if side == "buy" else entry - float(target_atr) * atr_value
+        if sl is None:
+            sl = entry * 0.995 if side == "buy" else entry * 1.005
+        lots = float(signal.get("lots") or 0.01)
+        lots = round(max(spec.min_lot, min(lots, spec.max_lot)), 2)
+        rr = round(abs(tp - entry) / abs(entry - sl), 2) if (tp is not None and entry != sl) else None
+
+        plan = {
+            "breakevenAtR": 1.0,
+            "riskPct": risk_pct,
+            "steps": [
+                "Enter at the quoted price.",
+                "Move the stop to the entry price when the trade is 1R in profit.",
+            ],
+        }
+        direction = "BUY" if side == "buy" else "SELL"
+        note = (
+            f"{direction} {symbol} on the {tf} close (Python strategy). "
+            f"Entry {entry:.{spec.digits}f}, stop {sl:.{spec.digits}f}"
+            + (f", target {tp:.{spec.digits}f}" if tp else "")
+            + f". Suggested {lots:g} lots at {risk_pct:g}% risk."
+        )
+        return {
+            "strategyId": row.get("id"),
+            "symbol": symbol,
+            "side": side,
+            "entry": round(entry, spec.digits),
+            "sl": round(sl, spec.digits),
+            "tp": round(tp, spec.digits) if tp is not None else None,
+            "lots": lots,
+            "rr": rr,
+            "barTime": bar_time,
+            "timeframe": tf,
+            "source": "python",
+            "signalOnly": True,
+            "management": plan,
+            "note": note[:400],
+            "createdAt": _iso(now),
+        }
+
+    def _atr(self, bars: list[dict], period: int = 14) -> float | None:
+        if len(bars) < 2:
+            return None
+        ranges: list[float] = []
+        for i, bar in enumerate(bars):
+            high = float(bar["high"])
+            low = float(bar["low"])
+            if i == 0:
+                ranges.append(high - low)
+            else:
+                prev_close = float(bars[i - 1]["close"])
+                ranges.append(max(high - low, abs(high - prev_close), abs(low - prev_close)))
+        if len(ranges) < period:
+            return None
+        return sum(ranges[-period:]) / period
 
 
 def _iso(ts: int) -> str:
