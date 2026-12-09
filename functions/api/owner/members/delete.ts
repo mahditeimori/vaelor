@@ -9,7 +9,17 @@
  * /api/owner/members).
  */
 import type { Env, Handler, SessionRecord } from '../../auth/_lib';
-import { fail, getSessionContext, isOwnerEmail, json, readJson, requestIp, sameOriginError, tooManyAttempts } from '../../auth/_lib';
+import {
+  fail,
+  failRateLimited,
+  getSessionContext,
+  isOwnerEmail,
+  json,
+  rateLimit,
+  readJson,
+  requestIp,
+  sameOriginError,
+} from '../../auth/_lib';
 import { findMember, listKeys, MAX_SESSIONS, type KVWithList } from '../members';
 
 interface DeleteBody {
@@ -24,12 +34,14 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (!isOwnerEmail(env, context.user.email)) return fail(403, 'not_owner', 'Owner access required.');
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
-  if (await tooManyAttempts(env, `owner-delete:${context.user.id}`, 5, 3600)) {
-    return fail(429, 'rate_limited', 'Too many delete requests. Try again later.');
+  const ownerLimit = await rateLimit(env, `owner-delete:${context.user.id}`, 5, 3600);
+  if (ownerLimit.limited) {
+    return failRateLimited(ownerLimit.retryAfter, 'Too many delete requests. Try again later.');
   }
   const ip = requestIp(request);
-  if (await tooManyAttempts(env, `owner-delete:${ip}`, 30, 3600)) {
-    return fail(429, 'rate_limited', 'Too many delete requests from this network.');
+  const ipLimit = await rateLimit(env, `owner-delete:${ip}`, 30, 3600);
+  if (ipLimit.limited) {
+    return failRateLimited(ipLimit.retryAfter, 'Too many delete requests from this network.');
   }
 
   const body = await readJson<DeleteBody>(request);
@@ -47,6 +59,8 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   await env.AUTH.delete(`u:${target.email}`);
   await env.AUTH.delete(`un:${target.username.toLowerCase()}`);
   await env.AUTH.delete(`s:${target.id}`);
+  await env.AUTH.delete(`k:${target.id}`);
+  await env.AUTH.delete(`user:strategies:${target.id}`);
 
   // Remove active sessions of this user so their other browsers can't
   // continue while their account records are gone.

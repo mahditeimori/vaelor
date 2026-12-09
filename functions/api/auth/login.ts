@@ -14,16 +14,20 @@ import {
   clearAttempts,
   createSession,
   fail,
+  failRateLimited,
   getSubscription,
   getUser,
+  hitRateLimit,
   isSecureRequest,
   json,
+  memoryRateLimit,
+  peekRateLimit,
   readJson,
   requestIp,
   resolveEmail,
   sameOriginError,
   sessionCookie,
-  tooManyAttempts,
+  sessionIdFrom,
   verifyCaptcha,
   verifyPassword,
 } from './_lib';
@@ -38,8 +42,15 @@ interface Body {
 
 export const onRequestPost: Handler = async ({ request, env }) => {
   const ip = requestIp(request);
-  if (await tooManyAttempts(env, `login-ip:${ip}`, 40, 900)) {
-    return fail(429, 'rate_limited', 'Too many attempts from this network. Try again in 15 minutes.');
+  // Cheap per-isolate brake first; the KV counter is only written on a failed
+  // credential check so successful logins do not exhaust the free write quota.
+  const burst = memoryRateLimit(`login-ip:${ip}`, 40, 900);
+  if (burst.limited) {
+    return failRateLimited(burst.retryAfter, 'Too many attempts from this network. Try again in 15 minutes.');
+  }
+  const ipLimit = await peekRateLimit(env, `login-ip:${ip}`, 40, 900);
+  if (ipLimit.limited) {
+    return failRateLimited(ipLimit.retryAfter, 'Too many attempts from this network. Try again in 15 minutes.');
   }
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
@@ -53,31 +64,43 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     return fail(400, 'captcha_failed', 'Complete the human verification and try again.');
   }
 
-  const identifier = (body.identifier ?? body.email ?? '').trim();
-  const password = body.password ?? '';
+  const identifier = (body.identifier ?? body.email ?? '').trim().slice(0, 254);
+  const password = (body.password ?? '').slice(0, 512);
   if (!identifier || !password) {
     return fail(400, 'credentials_missing', 'Enter your email or username and password.');
   }
 
   const accountKey = `login:${normaliseAccount(identifier)}`;
-  if (await tooManyAttempts(env, accountKey, 8, 900)) {
-    return fail(429, 'rate_limited', 'Too many failed attempts for this account. Try again in 15 minutes.');
+  const accountLimit = await peekRateLimit(env, accountKey, 8, 900);
+  if (accountLimit.limited) {
+    return failRateLimited(accountLimit.retryAfter, 'Too many failed attempts for this account. Try again in 15 minutes.');
   }
 
   const email = await resolveEmail(env, identifier);
-  if (!email) return fail(401, 'invalid_credentials', 'Email, username or password is incorrect.');
+  if (!email) {
+    await hitRateLimit(env, accountKey, 900);
+    await hitRateLimit(env, `login-ip:${ip}`, 900);
+    return fail(401, 'invalid_credentials', 'Email, username or password is incorrect.');
+  }
 
   const user = await getUser(env, email);
   if (!user || !user.pw) {
+    await hitRateLimit(env, accountKey, 900);
+    await hitRateLimit(env, `login-ip:${ip}`, 900);
     return fail(401, 'invalid_credentials', 'Email, username or password is incorrect.');
   }
 
   if (!(await verifyPassword(password, user.pw))) {
+    await hitRateLimit(env, accountKey, 900);
+    await hitRateLimit(env, `login-ip:${ip}`, 900);
     return fail(401, 'invalid_credentials', 'Email, username or password is incorrect.');
   }
 
   await clearAttempts(env, accountKey);
-  const ttl = body.remember ? SESSION_TTL_REMEMBERED : SESSION_TTL_SECONDS;
+  // Session fixation: a pre-login cookie must not survive authentication.
+  const previous = sessionIdFrom(request);
+  if (previous) await env.AUTH.delete(`sid:${previous}`);
+  const ttl = body.remember === true ? SESSION_TTL_REMEMBERED : SESSION_TTL_SECONDS;
   const { id } = await createSession(env, user, 'password', ttl);
   const subscription = await getSubscription(env, user.id);
 

@@ -6,10 +6,16 @@
  * temporary outage never logs a paying member out.
  */
 import type { Handler } from './_lib';
-import { authPayload, fail, getSessionContext, json } from './_lib';
+import { authPayload, fail, getSessionContext, json, memoryRateLimit, failRateLimited } from './_lib';
 
 export const onRequestGet: Handler = async ({ request, env }) => {
   const context = await getSessionContext(request, env);
   if (!context) return fail(401, 'not_authenticated');
-  return json({ ok: true, ...authPayload(env, context.user, context.subscription) });
+  // Every page load asks for this; keep an isolate-local brake so a runaway
+  // client cannot turn the identity endpoint into a KV read amplifier.
+  const limit = memoryRateLimit(`me:${context.user.id}`, 240, 60);
+  if (limit.limited) {
+    return failRateLimited(limit.retryAfter, 'Too many identity checks. Try again shortly.');
+  }
+  return json(authPayload(env, context.user, context.subscription));
 };

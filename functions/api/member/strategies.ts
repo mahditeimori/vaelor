@@ -8,11 +8,13 @@
 import type { Env, Handler } from '../auth/_lib';
 import {
   fail,
+  failRateLimited,
   getSessionContext,
   json,
+  memoryRateLimit,
+  rateLimit,
   readJson,
   sameOriginError,
-  tooManyAttempts,
 } from '../auth/_lib';
 import { STRATEGIES_KV_KEY, type Strategy } from '../owner/strategies';
 
@@ -48,6 +50,10 @@ function publicStrategy(strategy: Strategy): Record<string, unknown> {
 export const onRequestGet: Handler = async ({ request, env }) => {
   const context = await getSessionContext(request, env);
   if (!context) return fail(401, 'not_authenticated');
+  const limit = memoryRateLimit(`member-strategies:${context.user.id}`, 120, 60);
+  if (limit.limited) {
+    return failRateLimited(limit.retryAfter, 'Too many strategy-list checks. Try again shortly.');
+  }
 
   const [raw, ids] = await Promise.all([
     env.AUTH.get<Strategy[]>(STRATEGIES_KV_KEY, 'json'),
@@ -75,8 +81,9 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (!context) return fail(401, 'not_authenticated');
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
-  if (await tooManyAttempts(env, `member-strategy:${context.user.id}`, 120, 3600)) {
-    return fail(429, 'rate_limited', 'Too many strategy changes. Try again later.');
+  const limit = await rateLimit(env, `member-strategy:${context.user.id}`, 120, 3600);
+  if (limit.limited) {
+    return failRateLimited(limit.retryAfter, 'Too many strategy changes. Try again later.');
   }
 
   const body = await readJson<PostBody>(request);

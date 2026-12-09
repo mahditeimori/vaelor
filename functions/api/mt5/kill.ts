@@ -8,7 +8,15 @@
  * this record is saved.
  */
 import type { Handler } from '../auth/_lib';
-import { fail, getSessionContext, json, readJson, sameOriginError } from '../auth/_lib';
+import {
+  fail,
+  failRateLimited,
+  getSessionContext,
+  json,
+  memoryRateLimit,
+  readJson,
+  sameOriginError,
+} from '../auth/_lib';
 
 interface KillToggleRequest {
   enabled?: boolean;
@@ -19,8 +27,12 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (!context) return fail(401, 'not_authenticated');
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
+  const limit = memoryRateLimit(`mt5-kill:${context.user.id}`, 20, 60);
+  if (limit.limited) {
+    return failRateLimited(limit.retryAfter, 'Too many kill-switch changes. Try again shortly.');
+  }
 
-  const payload: KillToggleRequest = (await readJson<KillToggleRequest>(request)) ?? {};
+  const payload: KillToggleRequest = (await readJson<KillToggleRequest>(request, 4_096)) ?? {};
   const enabled = payload.enabled === true;
 
   await env.AUTH.put(

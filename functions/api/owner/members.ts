@@ -7,7 +7,15 @@
  * Client: src/scripts/owner.ts — "User detail" panel on the Owner console.
  */
 import type { Env, Handler, SessionRecord, UserRecord } from '../auth/_lib';
-import { fail, getSessionContext, getSubscription, isOwnerEmail, json } from '../auth/_lib';
+import {
+  fail,
+  failRateLimited,
+  getSessionContext,
+  getSubscription,
+  isOwnerEmail,
+  json,
+  memoryRateLimit,
+} from '../auth/_lib';
 
 /**
  * `list()` exists on the real KV namespace but is missing from KVLike in
@@ -87,6 +95,12 @@ export const onRequestGet: Handler = async ({ request, env }) => {
   const context = await getSessionContext(request, env);
   if (!context) return fail(401, 'not_authenticated');
   if (!isOwnerEmail(env, context.user.email)) return fail(403, 'not_owner', 'Owner access required.');
+  // The inventory lists up to 300 users and 200 sessions; cap the rate so a
+  // stray refresh loop cannot burn the free-plan read quota.
+  const limit = memoryRateLimit(`owner-members:${context.user.id}`, 12, 60);
+  if (limit.limited) {
+    return failRateLimited(limit.retryAfter, 'Too many member inventory reads. Try again shortly.');
+  }
 
   const kv = env.AUTH as KVWithList;
 

@@ -1,6 +1,51 @@
+# Security and cache headers for the Cloudflare Pages static asset server.
+#
+# Pages Functions (functions/**) are not covered by this file; they get the
+# equivalent headers from functions/api/_middleware.ts. Keep the two in sync.
+#
+# The Content-Security-Policy below is REPORT-ONLY on purpose. Two legacy pages
+# still block enforcement:
+#   * public/login.html — Tailwind CDN plus a 27 KB inline script
+#   * src/pages/member.astro — Tailwind CDN plus inline theme config/handlers
+# Astro also emits a small inline module script on most pages. Enforcing this
+# policy today would break sign-in and the member desk. The migration is
+# tracked in docs/security-headers.md; the header flips to
+# Content-Security-Policy once those pages no longer need inline script.
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  X-XSS-Protection: 0
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin
+  X-DNS-Prefetch-Control: off
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://challenges.cloudflare.com https://s3.tradingview.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.tailwindcss.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' https://trading-llc-mcp.mahdi-t8256.workers.dev https://challenges.cloudflare.com https://query1.finance.yahoo.com https://publicreporting.cftc.gov http://127.0.0.1:8899; frame-src 'self' https://challenges.cloudflare.com https://finviz.com https://www.tradingview.com https://s3.tradingview.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+
+/api/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex
+
 /downloads/*
   Cache-Control: no-cache, must-revalidate
   Content-Disposition: attachment
 
 /_astro/*
   Cache-Control: public, max-age=0, must-revalidate
+
+# Member and owner consoles must never be cached or indexed.
+/member
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
+
+/member/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
+
+/owner
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
+
+/owner/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow

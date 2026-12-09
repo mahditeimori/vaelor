@@ -11,15 +11,17 @@
 import type { Env, Handler } from '../auth/_lib';
 import {
   fail,
+  failRateLimited,
+  fetchWithTimeout,
   getSessionContext,
   json,
+  memoryRateLimit,
+  readJson,
   requestIp,
   sameOriginError,
-  tooManyAttempts,
 } from '../auth/_lib';
 import { evaluatePineRule, type PineRule } from '../../../src/lib/pine';
 import {
-  PineError,
   runProgram,
   type PineBar,
   type PineProgram,
@@ -38,6 +40,7 @@ const RANGE: Record<string, string> = {
 const INTERVALS = new Set(Object.keys(RANGE));
 const CACHE_MS = 30_000;
 const MAX_BARS = 600;
+const CACHE_LIMIT = 200;
 
 interface BarCacheEntry {
   at: number;
@@ -51,6 +54,20 @@ interface RunCacheEntry {
 
 const barCache = new Map<string, BarCacheEntry>();
 const runCache = new Map<string, RunCacheEntry>();
+
+/** Bound isolate memory: drop expired entries first, then the oldest ones. */
+function pruneCache<T extends { at: number }>(cache: Map<string, T>): void {
+  if (cache.size <= CACHE_LIMIT) return;
+  const now = Date.now();
+  for (const [key, entry] of cache) {
+    if (now - entry.at > CACHE_MS) cache.delete(key);
+  }
+  while (cache.size > CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
 
 function normalizeBars(raw: unknown): PineBar[] {
   if (!Array.isArray(raw)) return [];
@@ -82,22 +99,25 @@ function normalizeBars(raw: unknown): PineBar[] {
   return deduped.slice(-MAX_BARS);
 }
 
-async function chartBars(symbol: string, interval: string): Promise<PineBar[] | null> {
+async function chartBars(env: Env, symbol: string, interval: string): Promise<PineBar[] | null> {
   const key = `${symbol}:${interval}`;
   const cached = barCache.get(key);
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.bars;
 
+  const worker = env.MCP_WORKER_ORIGIN?.replace(/\/+$/, '') || WORKER;
   const range = RANGE[interval] ?? '5d';
   try {
-    const res = await fetch(
-      `${WORKER}/api/chart?id=${encodeURIComponent(symbol)}&range=${encodeURIComponent(range)}&interval=${encodeURIComponent(interval)}`,
+    const res = await fetchWithTimeout(
+      `${worker}/api/chart?id=${encodeURIComponent(symbol)}&range=${encodeURIComponent(range)}&interval=${encodeURIComponent(interval)}`,
       { headers: { accept: 'application/json' } },
+      { timeoutMs: 6_000, retries: 1 },
     );
     if (!res.ok) return cached?.bars ?? null;
     const payload = (await res.json()) as { bars?: unknown };
     const bars = normalizeBars(payload.bars);
     if (bars.length < 20) return cached?.bars ?? null;
     barCache.set(key, { at: Date.now(), bars });
+    pruneCache(barCache);
     return bars;
   } catch {
     return cached?.bars ?? null;
@@ -135,11 +155,15 @@ function emptyResult(bars: PineBar[], symbol: string, interval: string): PineRun
 async function handle(request: Request, env: Env): Promise<Response> {
   const context = await getSessionContext(request, env);
   if (!context) return fail(401, 'not_authenticated');
-  if (await tooManyAttempts(env, `strategy-run:${context.user.id}`, 600, 3600)) {
-    return fail(429, 'rate_limited', 'Too many strategy runs. Try again shortly.');
+  // Chart polling is high volume; use per-isolate counters so the free KV
+  // write quota is not consumed by every poll.
+  const userLimit = memoryRateLimit(`strategy-run:${context.user.id}`, 120, 60);
+  if (userLimit.limited) {
+    return failRateLimited(userLimit.retryAfter, 'Too many strategy runs. Try again shortly.');
   }
-  if (await tooManyAttempts(env, `strategy-run-ip:${requestIp(request)}`, 4000, 3600)) {
-    return fail(429, 'rate_limited', 'Too many strategy runs from this network.');
+  const ipLimit = memoryRateLimit(`strategy-run-ip:${requestIp(request)}`, 300, 60);
+  if (ipLimit.limited) {
+    return failRateLimited(ipLimit.retryAfter, 'Too many strategy runs from this network.');
   }
   if (request.method !== 'GET') {
     const originError = sameOriginError(request, env);
@@ -152,13 +176,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
   let interval = url.searchParams.get('interval') ?? '';
 
   if (request.method !== 'GET') {
-    try {
-      const body = (await request.clone().json()) as { id?: string; symbol?: string; interval?: string };
+    const body = await readJson<{ id?: string; symbol?: string; interval?: string }>(request, 16_384);
+    if (body) {
       id = id || String(body.id ?? '');
       symbol = symbol || String(body.symbol ?? '');
       interval = interval || String(body.interval ?? '');
-    } catch {
-      /* body is optional */
     }
   }
 
@@ -175,7 +197,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (tiers.length && !tiers.includes(tier)) {
     return fail(403, 'tier_required', 'This strategy is not included in your plan.');
   }
-  if (strategy.language !== 'pine') {
+  // Legacy records uploaded before the language field existed have no
+  // `language` but do have a private rule or program; let them through.
+  if (strategy.language && strategy.language !== 'pine') {
     return fail(422, 'not_pine', 'This strategy is not a Pine strategy and has no chart runtime.');
   }
 
@@ -184,7 +208,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     : (strategy.symbol ?? 'gold');
   const resolvedInterval = INTERVALS.has(interval) ? interval : (strategy.interval ?? '15m');
 
-  const bars = await chartBars(resolvedSymbol, resolvedInterval);
+  const bars = await chartBars(env, resolvedSymbol, resolvedInterval);
   if (!bars || bars.length < 20) {
     return fail(503, 'chart_unavailable', 'Price history is temporarily unavailable. Try again shortly.');
   }
@@ -209,13 +233,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
       result.symbol = resolvedSymbol;
       result.interval = resolvedInterval;
       runCache.set(cacheKey, { at: Date.now(), result });
+      pruneCache(runCache);
       return json({ ok: true, strategy: memberStrategy(strategy), result, cached: false });
     } catch (error) {
-      const message =
-        error instanceof PineError
-          ? error.message
-          : 'The strategy could not be evaluated on the current price history.';
-      return fail(422, 'pine_runtime', message);
+      const detail =
+        error instanceof Error ? error.message.slice(0, 240) : 'unknown runtime error';
+      console.warn('strategy runtime failed:', detail);
+      return fail(422, 'pine_runtime', 'The strategy could not be evaluated on the current price history.');
     }
   }
 

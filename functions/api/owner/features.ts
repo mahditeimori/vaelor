@@ -11,7 +11,18 @@
  * renderable and addressable in the owner dashboard.
  */
 import type { Env, Handler } from '../auth/_lib';
-import { fail, getSessionContext, isOwnerEmail, json, readJson, requestIp, sameOriginError, tooManyAttempts } from '../auth/_lib';
+import {
+  fail,
+  failRateLimited,
+  getSessionContext,
+  isOwnerEmail,
+  json,
+  memoryRateLimit,
+  rateLimit,
+  readJson,
+  requestIp,
+  sameOriginError,
+} from '../auth/_lib';
 
 export const FEATURES_KV_KEY = 'features:owner';
 
@@ -53,6 +64,10 @@ export const onRequestGet: Handler = async ({ request, env }) => {
   const context = await getSessionContext(request, env);
   if (!context) return fail(401, 'not_authenticated');
   if (!isOwnerEmail(env, context.user.email)) return fail(403, 'not_owner', 'Owner access required.');
+  const limit = memoryRateLimit(`owner-features:${context.user.id}`, 60, 60);
+  if (limit.limited) {
+    return failRateLimited(limit.retryAfter, 'Too many feature-list checks. Try again shortly.');
+  }
 
   const features = await readCapabilities(env);
   return json({ ok: true, features });
@@ -64,12 +79,14 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (!isOwnerEmail(env, context.user.email)) return fail(403, 'not_owner', 'Owner access required.');
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
-  if (await tooManyAttempts(env, `owner-feature:${context.user.id}`, 10, 3600)) {
-    return fail(429, 'rate_limited', 'Too many feature edits. Try again later.');
+  const ownerLimit = await rateLimit(env, `owner-feature:${context.user.id}`, 10, 3600);
+  if (ownerLimit.limited) {
+    return failRateLimited(ownerLimit.retryAfter, 'Too many feature edits. Try again later.');
   }
   const ip = requestIp(request);
-  if (await tooManyAttempts(env, `owner-feature:${ip}`, 60, 3600)) {
-    return fail(429, 'rate_limited', 'Too many feature edits from this network.');
+  const ipLimit = await rateLimit(env, `owner-feature:${ip}`, 60, 3600);
+  if (ipLimit.limited) {
+    return failRateLimited(ipLimit.retryAfter, 'Too many feature edits from this network.');
   }
 
   const body = await readJson<PostBody>(request);

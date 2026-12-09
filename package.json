@@ -13,6 +13,15 @@
     "mcp:http": "node mcp/server.mjs --http",
     "deploy:mcp": "wrangler deploy --config mcp/wrangler.toml",
     "deploy:mcp:dry": "wrangler deploy --config mcp/wrangler.toml --dry-run",
+    "typecheck": "tsc --noEmit -p tsconfig.functions.json",
+    "build:functions": "wrangler pages functions build --outdir .functions-build",
+    "check": "npm run typecheck && npm run build:functions",
+    "backup:kv": "node scripts/kv-backup.mjs",
+    "restore:kv": "node scripts/kv-restore.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "loadtest": "node scripts/load-test.mjs",
+    "csp:hashes": "node scripts/csp-hashes.mjs dist",
+    "test": "node scripts/api-contract-test.mjs",
     "astro": "astro"
   },
   "devDependencies": {

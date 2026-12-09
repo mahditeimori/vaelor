@@ -3,26 +3,23 @@
  */
 import type { Handler } from './_lib';
 import {
-  SESSION_COOKIE,
+  SESSION_TTL_REMEMBERED,
+  SESSION_TTL_SECONDS,
   clearSessionCookie,
   fail,
   isSecureRequest,
   json,
-  readCookie,
   sameOriginError,
+  sessionIdFrom,
 } from './_lib';
 
 export const onRequestPost: Handler = async ({ request, env }) => {
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
-  const id = readCookie(request, SESSION_COOKIE);
+  const id = sessionIdFrom(request);
   if (id) await env.AUTH.delete(`sid:${id}`);
   return json(
     { ok: true },
     { headers: { 'set-cookie': clearSessionCookie(isSecureRequest(request)) } },
   );
 };
-
-
-
-export const onRequestGet = onRequestPost;

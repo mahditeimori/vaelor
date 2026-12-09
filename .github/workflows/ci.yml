@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build, typecheck, contract tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck the API surface
+        run: npm run typecheck
+
+      - name: Build Pages Functions
+        run: npm run build:functions
+
+      - name: Build the site
+        run: npm run build
+
+      - name: API contract tests (local KV)
+        run: npm test
+        env:
+          CI: '1'
+          WRANGLER_SEND_METRICS: 'false'
+
+      - name: Dependency audit (advisory)
+        run: npm audit --omit=dev --audit-level=critical
+        continue-on-error: true

@@ -1,0 +1,70 @@
+name: deploy
+
+# Manual deployment for repositories that are not connected to the Pages Git
+# integration. If Pages builds `main` on push, this workflow is not needed.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Pages branch to deploy to
+        required: true
+        default: main
+        type: choice
+        options: [main, preview]
+      smoke_base:
+        description: Origin to smoke-test after deploy (use the preview URL when branch=preview)
+        required: true
+        default: https://vaelor.pages.dev
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Require deployment secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - run: npm run check
+
+      - run: npm run build
+
+      - name: API contract tests (local KV)
+        run: npm test
+        env:
+          CI: '1'
+          WRANGLER_SEND_METRICS: 'false'
+
+      - name: Deploy to Cloudflare Pages
+        run: npx wrangler pages deploy dist --project-name vaelor --branch "${{ inputs.branch }}"
+
+      - name: Smoke test the deployment
+        env:
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+          SMOKE_BASE: ${{ inputs.smoke_base }}
+        run: node scripts/smoke.mjs --base "$SMOKE_BASE"

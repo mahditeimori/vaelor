@@ -1,0 +1,60 @@
+name: production smoke
+
+on:
+  schedule:
+    # Every six hours. GitHub disables schedules after 60 days without repo
+    # activity; re-enable from the Actions tab if that happens.
+    - cron: '15 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: smoke-production
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Public and authenticated smoke checks
+        id: smoke
+        env:
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+        run: node scripts/smoke.mjs --base https://vaelor.pages.dev
+
+      - name: Open or update an issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create smoke --color B60205 --description "production smoke test" --force >/dev/null 2>&1 || true
+          body="The scheduled production smoke test failed. Run: $RUN_URL"
+          existing=$(gh issue list --label smoke --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "Production smoke test failing" --body "$body" --label smoke
+          fi
+
+      - name: Close the issue after recovery
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for number in $(gh issue list --label smoke --state open --json number --jq '.[].number'); do
+            gh issue comment "$number" --body "Smoke test recovered: $RUN_URL"
+            gh issue close "$number"
+          done

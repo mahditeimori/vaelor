@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": false
+  },
+  "include": ["functions/**/*.ts", "src/lib/pine/**/*.ts"],
+  "exclude": ["dist", "node_modules", ".functions-build"]
+}

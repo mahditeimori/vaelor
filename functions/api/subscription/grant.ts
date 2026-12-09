@@ -10,12 +10,14 @@
 import type { Handler } from '../auth/_lib';
 import {
   fail,
+  failRateLimited,
   getSessionContext,
   getUser,
   isOwnerEmail,
   json,
   normaliseUsername,
   putSubscription,
+  rateLimit,
   readJson,
   resolveEmail,
   sameOriginError,
@@ -39,6 +41,10 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (!isOwnerEmail(env, context.user.email)) return fail(403, 'not_owner', 'Owner access required.');
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
+  const limit = await rateLimit(env, `subgrant:${context.user.id}`, 60, 3600);
+  if (limit.limited) {
+    return failRateLimited(limit.retryAfter, 'Too many entitlement changes. Try again later.');
+  }
 
   const body = await readJson<Body>(request);
   if (!body) return fail(400, 'bad_request', 'Expected a JSON body.');

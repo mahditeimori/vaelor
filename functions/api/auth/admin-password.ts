@@ -8,7 +8,9 @@
  */
 import type { Handler } from './_lib';
 import {
+  bumpSessionVersion,
   fail,
+  failRateLimited,
   getSessionContext,
   getUser,
   hashPassword,
@@ -16,11 +18,11 @@ import {
   isOwnerEmail,
   json,
   normaliseEmail,
-  putUser,
+  passwordProblem,
+  rateLimit,
   readJson,
   requestIp,
   sameOriginError,
-  tooManyAttempts,
 } from './_lib';
 
 interface Body {
@@ -36,24 +38,28 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   }
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
-  if (await tooManyAttempts(env, `admin-password:${context.user.id}`, 5, 3600)) {
-    return fail(429, 'rate_limited', 'Too many reset requests. Try again later.');
+  const ownerLimit = await rateLimit(env, `admin-password:${context.user.id}`, 5, 3600);
+  if (ownerLimit.limited) {
+    return failRateLimited(ownerLimit.retryAfter, 'Too many reset requests. Try again later.');
   }
   const ip = requestIp(request);
-  if (await tooManyAttempts(env, `admin-password:${ip}`, 12, 3600)) {
-    return fail(429, 'rate_limited', 'Too many reset requests from this network.');
+  const ipLimit = await rateLimit(env, `admin-password:${ip}`, 12, 3600);
+  if (ipLimit.limited) {
+    return failRateLimited(ipLimit.retryAfter, 'Too many reset requests from this network.');
   }
 
   const body = await readJson<Body>(request);
   const email = normaliseEmail(body?.email ?? '');
   const password = body?.password ?? '';
   if (!isEmail(email)) return fail(400, 'email_invalid', 'Enter a valid member email.');
-  if (password.length < 8) return fail(400, 'password_weak', 'Use at least 8 characters.');
+  const weak = passwordProblem(password);
+  if (weak) return fail(400, 'password_weak', weak);
 
   const user = await getUser(env, email);
   if (!user) return fail(404, 'user_not_found', 'No member with that email.');
 
   user.pw = await hashPassword(password);
-  await putUser(env, user);
-  return json({ ok: true, message: `Password reset for ${user.email}.` });
+  // The owner is locking the member out of every existing device.
+  await bumpSessionVersion(env, user);
+  return json({ ok: true, message: `Password reset for ${user.email}. Existing sessions were signed out.` });
 };

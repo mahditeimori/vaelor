@@ -75,3 +75,10 @@ public/downloads/*.zip
 # Wrangler local dev state (auth KV + cache)
 .wrangler/
 .dev.vars
+
+# Local tooling scratch space (never part of the site)
+.arena/
+.functions-build/
+
+# KV backups contain every account record; never commit them
+backups/

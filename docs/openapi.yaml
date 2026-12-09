@@ -1,0 +1,1220 @@
+openapi: 3.1.0
+info:
+  title: Vaelor Pages API
+  version: 1.0.0
+  description: |
+    The dynamic surface of the Vaelor site, served by Cloudflare Pages Functions.
+
+    Conventions:
+    - All responses are JSON unless noted. Errors always use the `Error` shape.
+    - Authentication is an opaque session cookie (`vaelor_session`, HttpOnly,
+      SameSite=Lax, Secure on HTTPS). No bearer token is issued to JavaScript.
+    - Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) require an `Origin` or
+      `Referer` matching the site. Requests without either signal are rejected
+      with 403.
+    - `429` responses carry `Retry-After` and `x-rate-limit-reset`.
+    - 5xx responses never include internal detail; quote `requestId` when
+      reporting a failure.
+    - Owner-only operations require the signed-in email to be listed in
+      `OWNER_EMAILS`.
+    - Strategy source, AST, compiled rule/program and their KV keys are never
+      returned by any endpoint listed here.
+
+    KV counters are best-effort on the free plan (no atomic increment). Limits
+    are an abuse brake, not an exact quota.
+servers:
+  - url: https://vaelor.pages.dev
+    description: Production
+  - url: http://127.0.0.1:8788
+    description: Local `wrangler pages dev`
+tags:
+  - name: Health
+  - name: Auth
+  - name: Member
+  - name: Owner
+  - name: Strategy
+  - name: Subscription
+  - name: MT5
+
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      description: |
+        Without `?deep=1` this performs no KV operation and is safe for uptime
+        monitors. With `?deep=1` it performs one KV read and returns 503 when
+        the binding is unavailable.
+      operationId: getHealth
+      parameters:
+        - name: deep
+          in: query
+          required: false
+          schema: { type: string, enum: ['1'] }
+          description: Read one KV key and report readiness.
+      responses:
+        '200':
+          description: Service is alive
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: KV binding is unavailable (deep check only)
+          headers:
+            Retry-After: { $ref: '#/components/headers/RetryAfter' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthDegraded' }
+        '500':
+          $ref: '#/components/responses/InternalError'
+    head:
+      tags: [Health]
+      summary: Liveness probe (headers only)
+      operationId: headHealth
+      responses:
+        '200':
+          description: Service is alive
+          headers:
+            x-health-status:
+              schema: { type: string }
+            x-health-version:
+              schema: { type: string }
+
+  /api/auth/config:
+    get:
+      tags: [Auth]
+      summary: Public authentication capabilities
+      operationId: getAuthConfig
+      responses:
+        '200':
+          description: Which sign-in methods are configured
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, origin, providers, captcha, passwordReset]
+                properties:
+                  ok: { type: boolean, const: true }
+                  origin: { type: string, format: uri }
+                  providers:
+                    type: object
+                    required: [password, google, github]
+                    properties:
+                      password: { type: boolean, const: true }
+                      google: { type: boolean }
+                      github: { type: boolean }
+                  captcha:
+                    type: object
+                    required: [enabled, siteKey]
+                    properties:
+                      enabled: { type: boolean }
+                      siteKey: { type: [string, 'null'] }
+                  passwordReset: { type: boolean, description: True when Resend email is configured }
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Create a password account and sign in
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+                name: { type: string, maxLength: 80 }
+                firstName: { type: string, maxLength: 80 }
+                lastName: { type: string, maxLength: 80 }
+                username: { type: string, maxLength: 32 }
+                remember: { type: boolean }
+                captchaToken: { type: string }
+      responses:
+        '201':
+          description: Account created; session cookie set
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthPayload' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in with email/username and password
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, password]
+              properties:
+                identifier: { type: string, description: Email address or username }
+                password: { type: string, maxLength: 128 }
+                remember: { type: boolean, description: 180-day session instead of 30 days }
+                captchaToken: { type: string }
+      responses:
+        '200':
+          description: Signed in; a new session cookie replaces any pre-login one
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthPayload' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current session
+      operationId: logout
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Always succeeds, even without a valid session
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Current identity and entitlement
+      description: |
+        The only identity authority the client trusts. A 401 means signed out;
+        any other failure must leave local state untouched.
+      operationId: getMe
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Signed-in identity
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthPayload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/auth/password:
+    post:
+      tags: [Auth]
+      summary: Change or set the account password
+      description: |
+        OAuth-only accounts may set a password without a current one. Password
+        accounts must prove the current password. Success bumps the session
+        version and rotates the acting browser's session; every other session
+        is invalidated.
+      operationId: changePassword
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newPassword]
+              properties:
+                currentPassword: { type: string, maxLength: 128 }
+                newPassword: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '200':
+          description: Password updated; rotated session cookie set
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/auth/forgot:
+    post:
+      tags: [Auth]
+      summary: Request a password-reset link
+      description: |
+        Always returns the same shape so the endpoint cannot enumerate
+        registered addresses. Delivery requires `RESEND_API_KEY`; without it
+        the response says so explicitly. Tokens are stored hashed and expire
+        after 30 minutes.
+      operationId: forgotPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                captchaToken: { type: string }
+      responses:
+        '200':
+          description: Request accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OkMessage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/InternalError' }
+
+  /api/auth/reset:
+    post:
+      tags: [Auth]
+      summary: Consume a single-use reset token
+      description: |
+        The token is stored as `rst:<sha256>`, consumed through a
+        `reset:<sha256>` marker, and every session is invalidated on success.
+      operationId: resetPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '200':
+          description: Password updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OkMessage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/auth/admin-password:
+    post:
+      tags: [Owner, Auth]
+      summary: Owner-issued temporary password
+      description: For locked-out members when email delivery is not configured.
+      operationId: adminResetPassword
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '200':
+          description: Password replaced; the member's sessions are invalidated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OkMessage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/auth/oauth/{provider}/start:
+    get:
+      tags: [Auth]
+      summary: Begin an OAuth flow
+      operationId: oauthStart
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, enum: [google, github] }
+        - name: next
+          in: query
+          required: false
+          schema: { type: string, description: Same-site path to return to }
+      responses:
+        '302':
+          description: Redirect to the provider
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/auth/oauth/{provider}/callback:
+    get:
+      tags: [Auth]
+      summary: OAuth callback
+      description: |
+        Validates single-use state (10-minute TTL, provider-bound), exchanges
+        the code with a timeout, then rotates the pre-login session.
+      operationId: oauthCallback
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, enum: [google, github] }
+        - name: code
+          in: query
+          schema: { type: string }
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: error
+          in: query
+          schema: { type: string }
+      responses:
+        '302':
+          description: Redirect to the app or login page with an error code
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/notifications:
+    get:
+      tags: [Member]
+      summary: Notifications visible to the member's tier
+      operationId: listNotifications
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: since
+          in: query
+          schema: { type: integer, format: int64 }
+          description: Return only items newer than this epoch-millisecond value
+      responses:
+        '200':
+          description: Tier-filtered feed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, tier, notifications]
+                properties:
+                  ok: { type: boolean, const: true }
+                  tier: { type: string, enum: [free, operator, desk] }
+                  notifications:
+                    type: array
+                    items: { $ref: '#/components/schemas/Notification' }
+                  serverTime: { type: integer, format: int64 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      tags: [Owner]
+      summary: Broadcast a notification
+      operationId: createNotification
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [notification]
+              properties:
+                notification:
+                  type: object
+                  required: [title, body]
+                  properties:
+                    kind: { type: string, enum: [strategy, signal, system] }
+                    title: { type: string, maxLength: 160 }
+                    body: { type: string, maxLength: 500 }
+                    visibleTiers:
+                      type: array
+                      items: { type: string, enum: [free, operator, desk] }
+                    strategyId: { type: string, maxLength: 48 }
+      responses:
+        '200':
+          description: Notification appended
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  notification: { $ref: '#/components/schemas/Notification' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/member/strategies:
+    get:
+      tags: [Member, Strategy]
+      summary: Strategies this member added
+      description: Returns public metadata only. Private source, rule and program keys are never read here.
+      operationId: listMemberStrategies
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Added strategies
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, strategyIds, strategies]
+                properties:
+                  ok: { type: boolean, const: true }
+                  strategyIds:
+                    type: array
+                    items: { type: string }
+                  strategies:
+                    type: array
+                    items: { $ref: '#/components/schemas/PublicStrategy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      tags: [Member, Strategy]
+      summary: Add or remove a strategy
+      operationId: changeMemberStrategy
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [strategyId]
+              properties:
+                strategyId: { type: string, maxLength: 64 }
+                action: { type: string, enum: [add, remove], default: add }
+      responses:
+        '200':
+          description: Updated list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  action: { type: string, enum: [add, remove] }
+                  strategyIds:
+                    type: array
+                    items: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/owner/features:
+    get:
+      tags: [Owner]
+      summary: List owner-defined capabilities
+      operationId: listOwnerFeatures
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Capability list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  features:
+                    type: array
+                    items: { $ref: '#/components/schemas/Capability' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      tags: [Owner]
+      summary: Add a capability
+      operationId: createOwnerFeature
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [feature]
+              properties:
+                feature:
+                  type: object
+                  required: [key, label]
+                  properties:
+                    key: { type: string, maxLength: 48 }
+                    label: { type: string, maxLength: 80 }
+                    section: { type: string }
+                    tier: { type: string, enum: [free, operator, desk] }
+                    price: { type: number, minimum: 0 }
+      responses:
+        '200':
+          description: Capability added
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/owner/members:
+    get:
+      tags: [Owner]
+      summary: Member and session inventory
+      operationId: listOwnerMembers
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Inventory from KV
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, members, sessions]
+                properties:
+                  ok: { type: boolean, const: true }
+                  members:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, email, username, name, subscription]
+                      properties:
+                        id: { type: string }
+                        email: { type: string, format: email }
+                        username: { type: string }
+                        name: { type: string }
+                        firstName: { type: string }
+                        lastName: { type: string }
+                        providers:
+                          type: array
+                          items: { type: string, enum: [password, google, github] }
+                        createdAt: { type: integer, format: int64 }
+                        subscription: { $ref: '#/components/schemas/Subscription' }
+                        daysLeft: { type: integer }
+                  sessions:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, userId, email, provider, expiresAt]
+                      properties:
+                        id: { type: string }
+                        userId: { type: string }
+                        email: { type: string, format: email }
+                        provider: { type: string, enum: [password, google, github] }
+                        createdAt: { type: integer, format: int64 }
+                        expiresAt: { type: integer, format: int64 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/owner/members/delete:
+    post:
+      tags: [Owner]
+      summary: Delete one member and every active session
+      operationId: deleteOwnerMember
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Provide one of email, username or user id.
+              properties:
+                email: { type: string, format: email }
+                username: { type: string }
+                id: { type: string }
+      responses:
+        '200':
+          description: Member removed
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/owner/strategies:
+    get:
+      tags: [Owner, Strategy]
+      summary: Strategy catalogue
+      description: |
+        Owners see every strategy and a rule summary. Members see only the
+        strategies visible to their tier. Neither response contains source,
+        AST or compiled rules.
+      operationId: listOwnerStrategies
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Catalogue
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, mode, strategies]
+                properties:
+                  ok: { type: boolean, const: true }
+                  mode: { type: string, enum: [owner, member] }
+                  tier: { type: string }
+                  strategies:
+                    type: array
+                    items: { $ref: '#/components/schemas/PublicStrategy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      tags: [Owner, Strategy]
+      summary: Upload or update a strategy
+      description: |
+        Upsert by `strategy.strategyId`, or metadata-only update with
+        `mode: update`. Private keys are written before the catalogue pointer,
+        so a crash cannot expose a half-written strategy. Body cap is 1 MiB and
+        Pine source is capped at 40,000 characters.
+      operationId: upsertOwnerStrategy
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode: { type: string, enum: [update] }
+                strategy:
+                  type: object
+                  properties:
+                    strategyId: { type: string, maxLength: 64 }
+                    title: { type: string, maxLength: 120 }
+                    description: { type: string, maxLength: 600 }
+                    visibleTiers:
+                      type: array
+                      items: { type: string, enum: [free, operator, desk] }
+                    symbol: { type: string, maxLength: 24 }
+                    interval: { type: string, enum: [15m, 30m, 1h, 1d, 1wk] }
+                source: { type: string, maxLength: 200000 }
+                language: { type: string, enum: [pine, python, mql5, json] }
+      responses:
+        '200':
+          description: Catalogue after the change (public fields only)
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    delete:
+      tags: [Owner, Strategy]
+      summary: Delete a strategy and its private keys
+      description: The catalogue pointer is removed before the private keys.
+      operationId: deleteOwnerStrategy
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                strategyId: { type: string, maxLength: 64 }
+                title: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Remaining catalogue
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/pine/signals:
+    get:
+      tags: [Member, Strategy]
+      summary: Evaluate visible Pine strategies into signal tickets
+      description: |
+        Fetches chart bars server-side, evaluates at most 12 visible
+        strategies with concurrency 4, and returns tickets only. Source, rule
+        and program never leave KV.
+      operationId: listPineSignals
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Signal tickets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, signals]
+                properties:
+                  ok: { type: boolean, const: true }
+                  signals:
+                    type: array
+                    items: { $ref: '#/components/schemas/SignalTicket' }
+                  checkedAt: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/strategy/run:
+    get:
+      tags: [Member, Strategy]
+      summary: Run one Pine strategy against chart bars
+      operationId: runStrategyGet
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - name: symbol
+          in: query
+          schema: { type: string, maxLength: 24 }
+        - name: interval
+          in: query
+          schema: { type: string, enum: [15m, 30m, 1h, 1d, 1wk] }
+      responses:
+        '200':
+          description: Chart result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StrategyRun' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The strategy has no compiled program; re-publish it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Member, Strategy]
+      summary: Run one Pine strategy (JSON body)
+      description: Body cap is 16 KiB.
+      operationId: runStrategyPost
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string, maxLength: 64 }
+                symbol: { type: string, maxLength: 24 }
+                interval: { type: string, enum: [15m, 30m, 1h, 1d, 1wk] }
+      responses:
+        '200':
+          description: Chart result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StrategyRun' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The strategy has no compiled program; re-publish it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/subscription/request:
+    post:
+      tags: [Member, Subscription]
+      summary: Ask the owner for a paid plan
+      operationId: requestSubscription
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan]
+              properties:
+                plan: { type: string, enum: [operator, desk] }
+                period: { type: string, enum: [monthly, annual], default: monthly }
+      responses:
+        '200':
+          description: 'Request stored, or an existing pending request returned with duplicate: true'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, id, planName]
+                properties:
+                  ok: { type: boolean, const: true }
+                  id: { type: string }
+                  planName: { type: string }
+                  price: { type: string }
+                  duplicate: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/subscription/requests:
+    get:
+      tags: [Owner, Subscription]
+      summary: List upgrade requests
+      operationId: listSubscriptionRequests
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Pending and recent requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  requests:
+                    type: array
+                    items: { $ref: '#/components/schemas/UpgradeRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/subscription/grant:
+    post:
+      tags: [Owner, Subscription]
+      summary: Set a member's tier
+      description: The only endpoint that writes entitlement.
+      operationId: grantSubscription
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                username: { type: string }
+                tier: { type: string, enum: [free, operator, desk] }
+                days: { type: integer, minimum: 1, maximum: 3650 }
+                requestId: { type: string }
+              description: Provide email or username, plus tier (and optionally days).
+      responses:
+        '200':
+          description: Entitlement written
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/mt5/kill:
+    post:
+      tags: [Member, MT5]
+      summary: Persist the member's kill-switch choice
+      description: |
+        Cloud storage only; the browser then calls its local bridge. Body cap
+        is 4 KiB.
+      operationId: setKillSwitch
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  enabled: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/mt5/kill-state:
+    get:
+      tags: [Member, MT5]
+      summary: Read the member's kill-switch choice
+      operationId: getKillSwitch
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Current value
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  enabled: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: vaelor_session
+
+  headers:
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      schema: { type: integer }
+    RateLimitReset:
+      description: Epoch seconds when the current window ends.
+      schema: { type: integer }
+    RequestId:
+      description: Correlation id; quote this when reporting a failure.
+      schema: { type: string }
+
+  schemas:
+    Health:
+      type: object
+      required: [ok, status, service, version, time]
+      properties:
+        ok: { type: boolean, const: true }
+        status: { type: string, const: ok }
+        service: { type: string, example: vaelor-pages }
+        version: { type: string, description: First 12 characters of the deployed commit }
+        branch: { type: [string, 'null'] }
+        uptimeSeconds: { type: integer }
+        time: { type: string, format: date-time }
+        checks:
+          type: object
+          description: Present on a successful deep check.
+          properties:
+            kv:
+              type: object
+              required: [ok, ms]
+              properties:
+                ok: { type: boolean, const: true }
+                ms: { type: integer }
+
+    HealthDegraded:
+      type: object
+      required: [ok, status, service, version, time]
+      properties:
+        ok: { type: boolean, const: false }
+        status: { type: string, const: degraded }
+        service: { type: string }
+        version: { type: string }
+        time: { type: string, format: date-time }
+        checks:
+          type: object
+          properties:
+            kv:
+              type: object
+              properties:
+                ok: { type: boolean, const: false }
+                ms: { type: integer }
+
+    Error:
+      type: object
+      required: [ok, error]
+      properties:
+        ok: { type: boolean, const: false }
+        error: { type: string, examples: [not_authenticated, rate_limited, invalid_credentials] }
+        detail: { type: string, description: Safe user-facing explanation; absent on 5xx }
+        requestId: { type: string, description: Present on unhandled 5xx responses }
+
+    OkMessage:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean, const: true }
+        message: { type: string }
+
+    User:
+      type: object
+      required: [username, email, provider, providers]
+      properties:
+        username: { type: string }
+        email: { type: string, format: email }
+        name: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        provider: { type: string, enum: [password, google, github] }
+        providers:
+          type: array
+          items: { type: string, enum: [password, google, github] }
+
+    Subscription:
+      type: object
+      required: [tier, status]
+      properties:
+        tier: { type: string, enum: [free, operator, desk] }
+        status: { type: string, enum: [active, trialing, canceled] }
+        startedAt: { type: [integer, 'null'], format: int64 }
+        expiresAt: { type: [integer, 'null'], format: int64 }
+
+    AuthPayload:
+      type: object
+      required: [ok, user, subscription, isOwner]
+      properties:
+        ok: { type: boolean, const: true }
+        user: { $ref: '#/components/schemas/User' }
+        subscription: { $ref: '#/components/schemas/Subscription' }
+        isOwner: { type: boolean }
+
+    PublicStrategy:
+      type: object
+      required: [strategyId, title, language]
+      properties:
+        strategyId: { type: string }
+        title: { type: string }
+        description: { type: string }
+        language: { type: string, enum: [pine, python, mql5, json] }
+        symbol: { type: string }
+        interval: { type: string, enum: [15m, 30m, 1h, 1d, 1wk] }
+        visibleTiers:
+          type: array
+          items: { type: string, enum: [free, operator, desk] }
+        addedAt: { type: integer, format: int64 }
+        hasPrivateSource: { type: boolean }
+        ruleSummary: { type: string, description: Owner mode only; a human-readable summary, never source or executable rules }
+
+    Notification:
+      type: object
+      required: [id, kind, title, body, at, visibleTiers]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [strategy, signal, system] }
+        title: { type: string }
+        body: { type: string }
+        at: { type: integer, format: int64 }
+        visibleTiers:
+          type: array
+          items: { type: string, enum: [free, operator, desk] }
+        strategyId: { type: string }
+
+    SignalTicket:
+      type: object
+      properties:
+        id: { type: string }
+        strategyId: { type: string }
+        strategyName: { type: string }
+        symbol: { type: string }
+        side: { type: string, enum: [buy, sell] }
+        entry: { type: number }
+        sl: { type: number }
+        tp: { type: number }
+        note: { type: string }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+        timeframe: { type: string }
+        source: { type: string, const: pine }
+
+    StrategyRun:
+      type: object
+      required: [ok, strategy, result]
+      properties:
+        ok: { type: boolean, const: true }
+        strategy: { $ref: '#/components/schemas/PublicStrategy' }
+        result:
+          type: object
+          description: Bars, plots, markers, ticket, position, trades and stats. Contains no strategy source.
+        cached: { type: boolean }
+        legacy: { type: boolean, description: True for a record evaluated through the legacy numeric rule }
+
+    UpgradeRequest:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        username: { type: string }
+        email: { type: string, format: email }
+        plan: { type: string, enum: [operator, desk] }
+        planName: { type: string }
+        price: { type: string }
+        period: { type: string, enum: [monthly, annual] }
+        at: { type: integer, format: int64 }
+        status: { type: string, enum: [pending, approved, dismissed] }
+
+    Capability:
+      type: object
+      properties:
+        key: { type: string }
+        label: { type: string }
+        section: { type: string }
+        tier: { type: string, enum: [free, operator, desk] }
+        price: { type: number }
+        addedAt: { type: integer, format: int64 }
+
+  responses:
+    BadRequest:
+      description: Invalid or missing input
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Not signed in
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { ok: false, error: not_authenticated }
+    Forbidden:
+      description: Origin rejected, owner required, or tier required
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: The resource already exists
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PayloadTooLarge:
+      description: Body exceeds the route ceiling
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { ok: false, error: payload_too_large }
+    Unprocessable:
+      description: Valid JSON but not supported by this runtime
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+        x-rate-limit-reset: { $ref: '#/components/headers/RateLimitReset' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { ok: false, error: rate_limited, detail: Try again later. }
+    InternalError:
+      description: Unhandled error; no internal detail is returned
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { ok: false, error: internal_error, requestId: 8f4c2d7e-1a2b-4c3d-9e8f-0a1b2c3d4e5f }
+    ServiceUnavailable:
+      description: Upstream dependency or KV is unavailable
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

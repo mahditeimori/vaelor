@@ -13,17 +13,20 @@ import {
   createSession,
   createUser,
   fail,
+  failRateLimited,
   getUser,
   isEmail,
   isSecureRequest,
   json,
   normaliseEmail,
   normaliseUsername,
+  passwordProblem,
+  rateLimit,
   readJson,
   requestIp,
   sameOriginError,
   sessionCookie,
-  tooManyAttempts,
+  sessionIdFrom,
   verifyCaptcha,
 } from './_lib';
 
@@ -40,8 +43,9 @@ interface Body {
 
 export const onRequestPost: Handler = async ({ request, env }) => {
   const ip = requestIp(request);
-  if (await tooManyAttempts(env, `register:${ip}`, 12, 3600)) {
-    return fail(429, 'rate_limited', 'Too many sign-up attempts. Try again in an hour.');
+  const limit = await rateLimit(env, `register:${ip}`, 12, 3600);
+  if (limit.limited) {
+    return failRateLimited(limit.retryAfter, 'Too many sign-up attempts. Try again in an hour.');
   }
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
@@ -59,12 +63,8 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (!isEmail(email)) return fail(400, 'email_invalid', 'Enter a valid email address.');
 
   const password = body.password ?? '';
-  if (password.length < 8) {
-    return fail(400, 'password_weak', 'Use at least 8 characters.');
-  }
-  if (password.length > 200) {
-    return fail(400, 'password_invalid', 'That password is too long.');
-  }
+  const weak = passwordProblem(password);
+  if (weak) return fail(400, 'password_weak', weak);
 
   if (body.username && normaliseUsername(body.username).length < 3) {
     return fail(400, 'username_invalid', 'Username needs at least 3 letters, numbers, dots, dashes or underscores.');
@@ -75,7 +75,9 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   }
 
   const name =
-    (body.name ?? `${body.firstName ?? ''} ${body.lastName ?? ''}`).trim() || email.split('@')[0] || 'Member';
+    (body.name ?? `${body.firstName ?? ''} ${body.lastName ?? ''}`).trim().slice(0, 80) ||
+    email.split('@')[0] ||
+    'Member';
 
   let user;
   try {
@@ -96,9 +98,12 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     return fail(500, 'register_failed', 'Could not create the account. Please retry.');
   }
 
-  const ttl = body.remember ? SESSION_TTL_REMEMBERED : SESSION_TTL_SECONDS;
+  const ttl = body.remember === true ? SESSION_TTL_REMEMBERED : SESSION_TTL_SECONDS;
+  const previous = sessionIdFrom(request);
+  if (previous) await env.AUTH.delete(`sid:${previous}`);
   const { id } = await createSession(env, user, 'password', ttl);
-  await clearAttempts(env, `login:${ip}:${email}`);
+  await clearAttempts(env, `login:${email}`);
+  if (user.username) await clearAttempts(env, `login:${user.username.toLowerCase()}`);
 
   return json(authPayload(env, user, { tier: 'free', status: 'active', startedAt: null, expiresAt: null }), {
     status: 201,

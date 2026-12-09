@@ -8,13 +8,14 @@
 import type { Handler } from '../auth/_lib';
 import {
   fail,
+  failRateLimited,
   getSessionContext,
   json,
   randomToken,
+  rateLimit,
   readJson,
   requestIp,
   sameOriginError,
-  tooManyAttempts,
 } from '../auth/_lib';
 
 type PlanId = 'operator' | 'desk';
@@ -52,11 +53,13 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (originError) return fail(403, originError);
 
   const { user } = context;
-  if (await tooManyAttempts(env, `subreq:${user.id}`, 6, 3600)) {
-    return fail(429, 'rate_limited', 'You already sent several requests. Wait an hour or email the desk.');
+  const userLimit = await rateLimit(env, `subreq:${user.id}`, 6, 3600);
+  if (userLimit.limited) {
+    return failRateLimited(userLimit.retryAfter, 'You already sent several requests. Wait an hour or email the desk.');
   }
-  if (await tooManyAttempts(env, `subreq:${requestIp(request)}`, 30, 3600)) {
-    return fail(429, 'rate_limited', 'Too many upgrade requests from this network.');
+  const ipLimit = await rateLimit(env, `subreq:${requestIp(request)}`, 30, 3600);
+  if (ipLimit.limited) {
+    return failRateLimited(ipLimit.retryAfter, 'Too many upgrade requests from this network.');
   }
 
   const body = await readJson<Body>(request);

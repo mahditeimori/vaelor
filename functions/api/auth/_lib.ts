@@ -37,12 +37,19 @@ export interface Env {
   /** Optional transactional email (password resets). */
   RESEND_API_KEY?: string;
   MAIL_FROM?: string;
+  /** Cloudflare Pages injects these at build time. */
+  CF_PAGES_COMMIT_SHA?: string;
+  CF_PAGES_BRANCH?: string;
+  /** Optional override for the market-data worker origin. */
+  MCP_WORKER_ORIGIN?: string;
 }
 
 export interface EventContext {
   request: Request;
   env: Env;
   params: Record<string, string | string[]>;
+  /** Set by functions/api/_middleware.ts so handlers can join logs to a request. */
+  data?: { requestId?: string };
   waitUntil(promise: Promise<unknown>): void;
 }
 
@@ -66,8 +73,29 @@ export function json(data: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(data), { ...init, headers });
 }
 
-export function fail(status: number, error: string, detail?: string): Response {
-  return json({ ok: false, error, detail }, { status });
+export function fail(
+  status: number,
+  error: string,
+  detail?: string,
+  headers?: HeadersInit,
+): Response {
+  // Never leak internal detail on a 5xx. Expected 4xx errors keep their
+  // human-readable explanation so the UI can show it.
+  const body = status >= 500 ? { ok: false, error } : { ok: false, error, detail };
+  return json(body, { status, headers });
+}
+
+/** A 429 with the standard Retry-After header the checklist asks for. */
+export function failRateLimited(
+  retryAfterSeconds: number,
+  detail = 'Too many requests. Try again shortly.',
+): Response {
+  const seconds = Math.max(1, Math.ceil(retryAfterSeconds));
+  return fail(429, 'rate_limited', detail, {
+    'retry-after': String(seconds),
+    // Epoch seconds, matching the conventional x-rate-limit-reset semantics.
+    'x-rate-limit-reset': String(Math.floor(Date.now() / 1000) + seconds),
+  });
 }
 
 export function originOf(request: Request, env: Env): string {
@@ -87,6 +115,19 @@ export function readCookie(request: Request, name: string): string | null {
     }
   }
   return null;
+}
+
+/** 32 random bytes, base64url encoded (43 characters). */
+const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
+
+/**
+ * A cookie is attacker-controlled input. Validate its shape before using it
+ * to build a KV key, so an oversized or malformed value can never address
+ * another key or consume storage quota.
+ */
+export function sessionIdFrom(request: Request): string | null {
+  const id = readCookie(request, SESSION_COOKIE);
+  return id && SESSION_ID_PATTERN.test(id) ? id : null;
 }
 
 export function sessionCookie(value: string, maxAge: number, secure: boolean): string {
@@ -109,21 +150,44 @@ export function isSecureRequest(request: Request): boolean {
   return new URL(request.url).protocol === 'https:';
 }
 
-export async function readJson<T>(request: Request): Promise<T | null> {
+export const MAX_JSON_BYTES = 262_144;
+
+/**
+ * Thrown when a body exceeds the caller's ceiling. Middleware maps it to a
+ * stable 413 before the handler can mistake an oversized body for malformed
+ * JSON or, worse, partially process it.
+ */
+export class PayloadTooLargeError extends Error {
+  constructor(readonly maxBytes: number) {
+    super('payload_too_large');
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
+/**
+ * Read a JSON body with an explicit size ceiling. Routes that accept a large
+ * owner upload pass a larger cap; everything else stays small. The
+ * Content-Length check rejects an oversized body before it is buffered.
+ */
+export async function readJson<T>(request: Request, maxBytes = MAX_JSON_BYTES): Promise<T | null> {
   try {
+    const declared = Number(request.headers.get('content-length') ?? 0);
+    if (Number.isFinite(declared) && declared > maxBytes) throw new PayloadTooLargeError(maxBytes);
     const text = await request.text();
-    if (!text || text.length > MAX_JSON_BYTES) return null;
+    if (!text) return null;
+    if (new TextEncoder().encode(text).length > maxBytes) throw new PayloadTooLargeError(maxBytes);
     return JSON.parse(text) as T;
-  } catch {
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) throw error;
     return null;
   }
 }
 
-const MAX_JSON_BYTES = 262_144;
-
 /** Require POST/PUT/DELETE state changes to originate from our own origin. */
 export function sameOriginError(request: Request, env: Env): string | null {
   const expected = originOf(request, env);
+  const fetchSite = request.headers.get('sec-fetch-site');
+  if (fetchSite === 'cross-site') return 'cross_site';
   const origin = request.headers.get('origin');
   const referer = request.headers.get('referer');
   if (origin) {
@@ -143,6 +207,22 @@ export function sameOriginError(request: Request, env: Env): string | null {
     }
   }
   return null;
+}
+
+/**
+ * Stricter check used by the global middleware for every unsafe /api request.
+ * A browser always sends Origin for fetch/form POSTs; a request with no origin
+ * signal at all is not a normal same-site browser action, so it is rejected.
+ */
+export function crossOriginWriteError(request: Request, env: Env): string | null {
+  const mismatch = sameOriginError(request, env);
+  if (mismatch) return mismatch;
+  if (request.headers.get('origin') || request.headers.get('referer')) return null;
+  const fetchSite = request.headers.get('sec-fetch-site');
+  // Only a true same-origin browser action may omit both Origin and Referer.
+  // `same-site` would include sibling `*.pages.dev` projects.
+  if (fetchSite === 'same-origin') return null;
+  return 'origin_required';
 }
 
 /* ------------------------------------------------------------------ */
@@ -290,6 +370,23 @@ export async function verifyPassword(password: string, record: PasswordRecord): 
   return unchanged(hash, record.hash);
 }
 
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+
+/** One policy for register, password change, reset and owner-issued resets. */
+export function passwordProblem(password: string): string | null {
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return `Use at least ${PASSWORD_MIN_LENGTH} characters.`;
+  }
+  if (password.length > PASSWORD_MAX_LENGTH) {
+    return `Use no more than ${PASSWORD_MAX_LENGTH} characters.`;
+  }
+  if (/[\u0000-\u001f\u007f]/.test(password)) {
+    return 'That password contains unsupported control characters.';
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------------ */
 /* User records                                                        */
 /* ------------------------------------------------------------------ */
@@ -304,6 +401,11 @@ export interface UserRecord {
   providers: Provider[];
   pw?: PasswordRecord;
   createdAt: number;
+  /**
+   * Incremented when the password changes. Sessions carry the value they were
+   * created with, so every older session stops working immediately.
+   */
+  sessionVersion?: number;
 }
 
 export interface SubscriptionRecord {
@@ -319,6 +421,8 @@ export interface SessionRecord {
   provider: Provider;
   createdAt: number;
   expiresAt: number;
+  /** Must match `UserRecord.sessionVersion`; older values are rejected. */
+  version?: number;
 }
 
 export function normaliseEmail(email: string): string {
@@ -326,7 +430,7 @@ export function normaliseEmail(email: string): string {
 }
 
 export function isEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
 }
 
 /** Keep the dashboard handle URL-safe and stable across providers. */
@@ -470,6 +574,7 @@ export async function createSession(
     provider,
     createdAt: now,
     expiresAt: now + ttl * 1000,
+    version: user.sessionVersion ?? 0,
   };
   await env.AUTH.put(`sid:${id}`, JSON.stringify(record), { expirationTtl: ttl });
   return { id, record };
@@ -483,7 +588,7 @@ export interface SessionContext {
 }
 
 export async function getSessionContext(request: Request, env: Env): Promise<SessionContext | null> {
-  const id = readCookie(request, SESSION_COOKIE);
+  const id = sessionIdFrom(request);
   if (!id) return null;
   const record = await env.AUTH.get<SessionRecord>(`sid:${id}`, 'json');
   if (!record) return null;
@@ -493,7 +598,36 @@ export async function getSessionContext(request: Request, env: Env): Promise<Ses
   }
   const user = await getUser(env, record.email);
   if (!user) return null;
+  // A password change increments the user's version. Every session issued
+  // before that point is dead even if its KV record has not expired.
+  if ((record.version ?? 0) !== (user.sessionVersion ?? 0)) {
+    await env.AUTH.delete(`sid:${id}`);
+    return null;
+  }
   return { id, session: record, user, subscription: await getSubscription(env, user.id) };
+}
+
+/**
+ * Invalidate every other session for this user. The caller can pass its own
+ * session id to keep the current browser signed in.
+ */
+export async function bumpSessionVersion(
+  env: Env,
+  user: UserRecord,
+  keep?: { id: string; record: SessionRecord },
+): Promise<UserRecord> {
+  const nextVersion = (user.sessionVersion ?? 0) + 1;
+  user.sessionVersion = nextVersion;
+  await putUser(env, user);
+  if (keep) {
+    const ttl = Math.max(1, Math.ceil((keep.record.expiresAt - Date.now()) / 1000));
+    await env.AUTH.put(
+      `sid:${keep.id}`,
+      JSON.stringify({ ...keep.record, version: nextVersion }),
+      { expirationTtl: ttl },
+    );
+  }
+  return user;
 }
 
 /** Hand the client the same shape the dashboard already speaks. */
@@ -515,6 +649,7 @@ export function authPayload(
   subscription: SubscriptionRecord,
 ): Record<string, unknown> {
   return {
+    ok: true,
     user: publicUser(user),
     subscription,
     isOwner: isOwnerEmail(env, user.email),
@@ -539,24 +674,165 @@ export function redirect(location: string, cookie?: string): Response {
 
 /** Only allow same-site relative paths as post-login destinations. */
 export function safeNext(value: string | null): string {
-  if (!value) return '/member';
-  if (!value.startsWith('/') || value.startsWith('//')) return '/member';
-  return value;
+  if (!value || value.length > 512) return '/member';
+  try {
+    // WHATWG URL normalises backslashes and protocol-relative forms, so an
+    // origin comparison catches `//evil`, `/\evil` and absolute URLs alike.
+    const base = 'https://vaelor.invalid';
+    const parsed = new URL(value, base);
+    if (parsed.origin !== base) return '/member';
+    const next = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    return next.startsWith('/') ? next : '/member';
+  } catch {
+    return '/member';
+  }
 }
 
 /* ------------------------------------------------------------------ */
 /* Rate limiting (KV counters — best effort, per isolate-agnostic key) */
 /* ------------------------------------------------------------------ */
 
-export async function tooManyAttempts(env: Env, key: string, limit: number, windowSeconds = 900): Promise<boolean> {
+export interface RateLimitState {
+  limited: boolean;
+  /** Seconds the caller should wait before the window resets. */
+  retryAfter: number;
+  remaining: number;
+}
+
+/**
+ * Cloudflare KV has no atomic increment, so two concurrent requests can both
+ * read the same count. This is a best-effort abuse brake, not an exact quota;
+ * it is documented as such in the deployment runbook.
+ */
+export async function rateLimit(
+  env: Env,
+  key: string,
+  limit: number,
+  windowSeconds = 900,
+): Promise<RateLimitState> {
   const bucket = `rl:${key}`;
   const raw = await env.AUTH.get(bucket);
   const count = raw ? parseInt(raw, 10) || 0 : 0;
-  if (count >= limit) return true;
+  if (count >= limit) {
+    return { limited: true, retryAfter: windowSeconds, remaining: 0 };
+  }
   await env.AUTH.put(bucket, String(count + 1), { expirationTtl: windowSeconds });
-  return false;
+  return { limited: false, retryAfter: 0, remaining: Math.max(0, limit - count - 1) };
+}
+
+/** Read the current counter without consuming budget (used before password work). */
+export async function peekRateLimit(
+  env: Env,
+  key: string,
+  limit: number,
+  windowSeconds = 900,
+): Promise<RateLimitState> {
+  const raw = await env.AUTH.get(`rl:${key}`);
+  const count = raw ? parseInt(raw, 10) || 0 : 0;
+  if (count >= limit) return { limited: true, retryAfter: windowSeconds, remaining: 0 };
+  return { limited: false, retryAfter: 0, remaining: Math.max(0, limit - count) };
+}
+
+/** Record one failed attempt without changing the existing window length. */
+export async function hitRateLimit(env: Env, key: string, windowSeconds = 900): Promise<void> {
+  const bucket = `rl:${key}`;
+  const raw = await env.AUTH.get(bucket);
+  const count = raw ? parseInt(raw, 10) || 0 : 0;
+  await env.AUTH.put(bucket, String(count + 1), { expirationTtl: windowSeconds });
+}
+
+/** Backwards-compatible boolean wrapper for older call sites. */
+export async function tooManyAttempts(env: Env, key: string, limit: number, windowSeconds = 900): Promise<boolean> {
+  return (await rateLimit(env, key, limit, windowSeconds)).limited;
 }
 
 export async function clearAttempts(env: Env, key: string): Promise<void> {
   await env.AUTH.delete(`rl:${key}`);
+}
+
+const memoryBuckets = new Map<string, { count: number; resetAt: number }>();
+
+/**
+ * Per-isolate counter for high-volume routes. It costs no KV writes, which
+ * matters on the free plan, but it is not shared between isolates. Use it as
+ * a cheap CPU/abuse brake and keep KV counters for low-volume auth routes where
+ * cross-isolate enforcement matters.
+ */
+export function memoryRateLimit(key: string, limit: number, windowSeconds: number): RateLimitState {
+  const now = Date.now();
+  const bucket = memoryBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    if (memoryBuckets.size > 4_000) {
+      for (const [name, entry] of memoryBuckets) {
+        if (entry.resetAt <= now) memoryBuckets.delete(name);
+      }
+      // Still full of live windows: drop oldest entries so a hostile key space
+      // cannot grow the map without bound inside one isolate.
+      while (memoryBuckets.size > 4_000) {
+        const oldest = memoryBuckets.keys().next().value;
+        if (oldest === undefined) break;
+        memoryBuckets.delete(oldest);
+      }
+    }
+    memoryBuckets.set(key, { count: 1, resetAt: now + windowSeconds * 1_000 });
+    return { limited: false, retryAfter: 0, remaining: Math.max(0, limit - 1) };
+  }
+  if (bucket.count >= limit) {
+    return { limited: true, retryAfter: Math.ceil((bucket.resetAt - now) / 1_000), remaining: 0 };
+  }
+  bucket.count += 1;
+  return { limited: false, retryAfter: 0, remaining: Math.max(0, limit - bucket.count) };
+}
+
+/* ------------------------------------------------------------------ */
+/* Outbound HTTP                                                       */
+/* ------------------------------------------------------------------ */
+
+export interface OutboundOptions {
+  timeoutMs?: number;
+  /** Only set this for idempotent requests (GET, PUT with an idempotency key). */
+  retries?: number;
+  retryStatuses?: number[];
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Exponential backoff with jitter, capped so a request never stalls long. */
+function backoffMs(attempt: number): number {
+  return Math.min(2_000, 250 * 2 ** attempt) + Math.floor(Math.random() * 200);
+}
+
+/**
+ * fetch() with an AbortSignal timeout and optional bounded retries. An
+ * unresponsive third party must not hold a Pages Function open indefinitely.
+ */
+export async function fetchWithTimeout(
+  input: string | URL | Request,
+  init: RequestInit = {},
+  options: OutboundOptions = {},
+): Promise<Response> {
+  const timeoutMs = options.timeoutMs ?? 8_000;
+  const retries = Math.max(0, Math.min(options.retries ?? 0, 3));
+  const retryStatuses = new Set(options.retryStatuses ?? [408, 425, 429, 500, 502, 503, 504]);
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const response = await fetch(input, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      if (attempt < retries && retryStatuses.has(response.status)) {
+        await response.body?.cancel();
+        await sleep(backoffMs(attempt));
+        continue;
+      }
+      return response;
+    } catch (error) {
+      lastError = error;
+      if (attempt === retries) break;
+      await sleep(backoffMs(attempt));
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('fetch_failed');
 }

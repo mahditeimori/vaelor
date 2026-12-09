@@ -20,13 +20,15 @@
 import type { Env, Handler } from '../auth/_lib';
 import {
   fail,
+  failRateLimited,
   getSessionContext,
   isOwnerEmail,
   json,
+  memoryRateLimit,
+  rateLimit,
   readJson,
   requestIp,
   sameOriginError,
-  tooManyAttempts,
 } from '../auth/_lib';
 import { compilePine, detectStrategyLanguage, type PineRule, type StrategyLanguage } from '../../../src/lib/pine';
 import { compileProgram } from '../../../src/lib/pine/index';
@@ -36,6 +38,8 @@ export const STRATEGIES_KV_KEY = 'strategies:owner';
 
 const MAX_STRATEGIES = 200;
 const MAX_SOURCE_CHARS = 200_000;
+/** Pine is compiled on the request path; keep it well inside the CPU budget. */
+const MAX_PINE_CHARS = 40_000;
 const TIER_VALUES = ['free', 'operator', 'desk'];
 const INTERVALS = ['15m', '30m', '1h', '1d', '1wk'];
 
@@ -79,6 +83,10 @@ function publicStrategy(strategy: Strategy, mode: 'owner' | 'member'): Strategy 
 export const onRequestGet: Handler = async ({ request, env }) => {
   const context = await getSessionContext(request, env);
   if (!context) return fail(401, 'not_authenticated');
+  const limit = memoryRateLimit(`strategies-list:${context.user.id}`, 120, 60);
+  if (limit.limited) {
+    return failRateLimited(limit.retryAfter, 'Too many strategy-list checks. Try again shortly.');
+  }
 
   const strategies = await readStrategies(env);
   if (isOwnerEmail(env, context.user.email)) {
@@ -120,14 +128,16 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (!isOwnerEmail(env, context.user.email)) return fail(403, 'not_owner', 'Owner access required.');
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
-  if (await tooManyAttempts(env, `owner-strategy:${context.user.id}`, 30, 3600)) {
-    return fail(429, 'rate_limited', 'Too many strategy edits. Try again later.');
+  const ownerLimit = await rateLimit(env, `owner-strategy:${context.user.id}`, 30, 3600);
+  if (ownerLimit.limited) {
+    return failRateLimited(ownerLimit.retryAfter, 'Too many strategy edits. Try again later.');
   }
-  if (await tooManyAttempts(env, `owner-strategy:${requestIp(request)}`, 120, 3600)) {
-    return fail(429, 'rate_limited', 'Too many strategy edits from this network.');
+  const ipLimit = await rateLimit(env, `owner-strategy:${requestIp(request)}`, 120, 3600);
+  if (ipLimit.limited) {
+    return failRateLimited(ipLimit.retryAfter, 'Too many strategy edits from this network.');
   }
 
-  const body = await readJson<PostBody>(request);
+  const body = await readJson<PostBody>(request, 1_048_576);
   const input = body?.strategy;
   if (!input || typeof input !== 'object') {
     return fail(400, 'strategy_missing', 'Expected { strategy: { ... }, source: "..." }.');
@@ -138,17 +148,18 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   const description = String(input.description ?? '').trim().slice(0, 500);
   const id = slug(String(input.strategyId ?? '')) || slug(title) || `strategy-${Date.now()}`;
   const visibleTiers = Array.isArray(input.visibleTiers)
-    ? input.visibleTiers.filter((t): t is string => TIER_VALUES.includes(String(t)))
+    ? [...new Set(input.visibleTiers.filter((t): t is string => TIER_VALUES.includes(String(t))))]
     : [];
   const interval = INTERVALS.includes(String(input.interval ?? '')) ? String(input.interval) : '15m';
   const symbol = /^[a-z0-9_./-]{1,24}$/i.test(String(input.symbol ?? ''))
     ? String(input.symbol).toLowerCase()
     : 'gold';
 
+  const current = await readStrategies(env);
+
   // Metadata-only edit: never rewrite the private source of an existing strategy.
   if (body.mode === 'update') {
-    const current = await readStrategies(env);
-    const match = current.find((s) => s.title === title || s.strategyId === id);
+    const match = current.find((s) => s.strategyId === id || s.title === title);
     if (!match) return fail(404, 'strategy_not_found');
     const updated: Strategy = { ...match, title, description, visibleTiers, symbol, interval };
     const next = current.map((s) => (s === match ? updated : s));
@@ -167,6 +178,10 @@ export const onRequestPost: Handler = async ({ request, env }) => {
       ? body.language
       : detectStrategyLanguage(source, String(input.strategyId ?? ''));
 
+  if (language === 'pine' && source.length > MAX_PINE_CHARS) {
+    return fail(413, 'source_too_large', `Pine source must be under ${MAX_PINE_CHARS} characters.`);
+  }
+
   let ruleSummary: string | undefined;
   let rule: PineRule | null = null;
   let programJson: string | null = null;
@@ -181,12 +196,13 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     rule = legacy.ok ? legacy.rule : null;
   }
 
+  const existing = current.find((s) => s.strategyId === id) ?? null;
   const strategy: Strategy = {
     title,
     description,
     strategyId: id,
     visibleTiers,
-    addedAt: Date.now(),
+    addedAt: existing?.addedAt ?? Date.now(),
     language,
     symbol,
     interval,
@@ -194,27 +210,34 @@ export const onRequestPost: Handler = async ({ request, env }) => {
     ruleSummary,
   };
 
-  const next = [...(await readStrategies(env)), strategy].slice(0, MAX_STRATEGIES);
+  // Private keys first. Metadata is the pointer members and the runtime read,
+  // so it must never reference an object that was not written completely.
   await Promise.all([
-    env.AUTH.put(STRATEGIES_KV_KEY, JSON.stringify(next)),
     env.AUTH.put(`strategy:source:${id}`, source),
-    rule ? env.AUTH.put(`strategy:rule:${id}`, JSON.stringify(rule)) : Promise.resolve(),
-    programJson ? env.AUTH.put(`strategy:program:${id}`, programJson) : Promise.resolve(),
+    rule ? env.AUTH.put(`strategy:rule:${id}`, JSON.stringify(rule)) : env.AUTH.delete(`strategy:rule:${id}`),
+    programJson ? env.AUTH.put(`strategy:program:${id}`, programJson) : env.AUTH.delete(`strategy:program:${id}`),
   ]);
 
-  try {
-    await appendNotification(env, {
-      kind: 'strategy',
-      title: `New strategy: ${title}`,
-      body: `${description || 'A strategy was published by the owner.'} Available in the strategy list and signal panel.`,
-      visibleTiers,
-      strategyId: id,
-    });
-  } catch (err) {
-    console.warn('strategy notification failed', err instanceof Error ? err.message : 'unknown');
+  const next = existing
+    ? current.map((s) => (s.strategyId === id ? strategy : s))
+    : [...current, strategy].slice(-MAX_STRATEGIES);
+  await env.AUTH.put(STRATEGIES_KV_KEY, JSON.stringify(next));
+
+  if (!existing) {
+    try {
+      await appendNotification(env, {
+        kind: 'strategy',
+        title: `New strategy: ${title}`,
+        body: `${description || 'A strategy was published by the owner.'} Available in the strategy list and signal panel.`,
+        visibleTiers,
+        strategyId: id,
+      });
+    } catch (err) {
+      console.warn('strategy notification failed', err instanceof Error ? err.message : 'unknown');
+    }
   }
 
-  console.log(`owner strategy uploaded: ${title} (${language}) by ${context.user.email}`);
+  console.log(`owner strategy ${existing ? 'updated' : 'uploaded'}: ${title} (${language}) by ${context.user.id}`);
   return json({ ok: true, strategy: publicStrategy(strategy, 'owner'), strategies: next.map((s) => publicStrategy(s, 'owner')) });
 };
 
@@ -229,17 +252,24 @@ export const onRequestDelete: Handler = async ({ request, env }) => {
   if (!isOwnerEmail(env, context.user.email)) return fail(403, 'not_owner', 'Owner access required.');
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
+  const ownerLimit = await rateLimit(env, `owner-strategy-delete:${context.user.id}`, 30, 3600);
+  if (ownerLimit.limited) {
+    return failRateLimited(ownerLimit.retryAfter, 'Too many strategy edits. Try again later.');
+  }
 
   const body = await readJson<DeleteBody>(request);
+  if (!body) return fail(400, 'bad_request', 'Expected a JSON body.');
   const current = await readStrategies(env);
   const match = current.find(
-    (s) => (body?.strategyId && s.strategyId === body.strategyId) || (body?.title && s.title === body.title),
+    (s) => (body.strategyId && s.strategyId === body.strategyId) || (body.title && s.title === body.title),
   );
   if (!match) return fail(404, 'strategy_not_found');
 
   const next = current.filter((s) => s !== match);
+  // Remove the pointer first so no request can discover the private keys while
+  // they are being deleted.
+  await env.AUTH.put(STRATEGIES_KV_KEY, JSON.stringify(next));
   await Promise.all([
-    env.AUTH.put(STRATEGIES_KV_KEY, JSON.stringify(next)),
     env.AUTH.delete(`strategy:source:${match.strategyId}`),
     env.AUTH.delete(`strategy:rule:${match.strategyId}`),
     env.AUTH.delete(`strategy:program:${match.strategyId}`),

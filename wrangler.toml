@@ -17,6 +17,11 @@
 #   PUBLIC_ORIGIN          optional, defaults to the request host
 #   RESEND_API_KEY         optional, enables password-reset email
 #   MAIL_FROM              optional, e.g. "Vaelor Trading <no-reply@yourdomain>"
+#   MCP_WORKER_ORIGIN      optional, overrides the market-data worker origin
+#
+# PUBLIC_ORIGIN must match the origin members actually use. Setting it to the
+# production host while testing a *.pages.dev preview will make the same-origin
+# write check reject preview logins (403). Leave it unset on preview branches.
 
 name = "vaelor"
 compatibility_date = "2026-11-10"

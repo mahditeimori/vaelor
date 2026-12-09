@@ -10,19 +10,23 @@
  */
 import type { Env, Handler } from '../../_lib';
 import {
+  OAUTH_STATE_TTL,
   SESSION_TTL_REMEMBERED,
   SESSION_TTL_SECONDS,
   createSession,
   createUser,
+  fetchWithTimeout,
   getUser,
   isSecureRequest,
   isEmail,
   linkProvider,
+  memoryRateLimit,
   normaliseEmail,
   originOf,
   redirect,
   safeNext,
   sessionCookie,
+  sessionIdFrom,
 } from '../../_lib';
 
 type Provider = 'google' | 'github';
@@ -48,9 +52,12 @@ export const onRequestGet: Handler = async ({ request, env, params }) => {
 
   if (provider !== 'google' && provider !== 'github') return back('unknown_provider');
 
+  const burst = memoryRateLimit(`oauth-callback:${request.headers.get('cf-connecting-ip') ?? 'unknown'}`, 30, 60);
+  if (burst.limited) return back('rate_limited');
+
   const url = new URL(request.url);
-  const code = url.searchParams.get('code');
-  const state = url.searchParams.get('state');
+  const code = url.searchParams.get('code')?.slice(0, 2048);
+  const state = url.searchParams.get('state')?.slice(0, 512);
 
   const providerError = url.searchParams.get('error');
   if (providerError) {
@@ -59,9 +66,12 @@ export const onRequestGet: Handler = async ({ request, env, params }) => {
   }
   if (!code || !state) return back('oauth_incomplete');
 
-  const stored = await env.AUTH.get<StateRecord>(`oauth:${state}`, 'json');
+  const stored = await env.AUTH.get<StateRecord & { at?: number }>(`oauth:${state}`, 'json');
   await env.AUTH.delete(`oauth:${state}`);
   if (!stored) return back('oauth_state');
+  if (typeof stored.at === 'number' && Date.now() - stored.at > OAUTH_STATE_TTL * 1_000) {
+    return back('oauth_state');
+  }
   const record = stored;
   if (record.provider !== provider) return back('oauth_state');
 
@@ -82,6 +92,9 @@ export const onRequestGet: Handler = async ({ request, env, params }) => {
     }
 
     const ttl = record.remember ? SESSION_TTL_REMEMBERED : SESSION_TTL_SECONDS;
+    // Session fixation: drop any session the browser held before sign-in.
+    const previous = sessionIdFrom(request);
+    if (previous) await env.AUTH.delete(`sid:${previous}`);
     const { id } = await createSession(env, user, provider, ttl);
     return redirect(`${origin}${safeNext(record.next ?? null)}`, sessionCookie(id, ttl, isSecureRequest(request)));
   } catch (error) {
@@ -134,15 +147,19 @@ async function exchangeCode(
     redirect_uri: `${origin}/api/auth/oauth/${provider}/callback`,
   });
 
-  const response = await fetch(tokenUrl, {
-    method: 'POST',
-    headers: {
-      accept: 'application/json',
-      'content-type': 'application/x-www-form-urlencoded',
-      'user-agent': 'vaelor-auth',
+  const response = await fetchWithTimeout(
+    tokenUrl,
+    {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/x-www-form-urlencoded',
+        'user-agent': 'vaelor-auth',
+      },
+      body,
     },
-    body,
-  });
+    { timeoutMs: 8_000, retries: 0 },
+  );
 
   const payload = (await response.json().catch(() => ({}))) as {
     access_token?: string;
@@ -162,9 +179,11 @@ async function googleProfile(
   origin: string,
 ): Promise<Profile | null> {
   const accessToken = await exchangeCode('google', code, env, origin);
-  const response = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
-    headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' },
-  });
+  const response = await fetchWithTimeout(
+    'https://openidconnect.googleapis.com/v1/userinfo',
+    { headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' } },
+    { timeoutMs: 8_000, retries: 0 },
+  );
   if (!response.ok) throw new Error(`userinfo_${response.status}`);
   const data = (await response.json()) as {
     email?: string;
@@ -188,13 +207,21 @@ async function githubProfile(
     'user-agent': 'vaelor-auth',
   };
 
-  const userResponse = await fetch('https://api.github.com/user', { headers });
+  const userResponse = await fetchWithTimeout(
+    'https://api.github.com/user',
+    { headers },
+    { timeoutMs: 8_000, retries: 0 },
+  );
   if (!userResponse.ok) throw new Error(`github_user_${userResponse.status}`);
   const profile = (await userResponse.json()) as { login?: string; name?: string; email?: string };
 
   let email = profile.email ?? '';
   if (!email) {
-    const emailResponse = await fetch('https://api.github.com/user/emails', { headers });
+    const emailResponse = await fetchWithTimeout(
+      'https://api.github.com/user/emails',
+      { headers },
+      { timeoutMs: 8_000, retries: 0 },
+    );
     if (emailResponse.ok) {
       const list = (await emailResponse.json()) as Array<{
         email?: string;

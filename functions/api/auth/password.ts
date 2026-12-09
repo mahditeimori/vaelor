@@ -6,15 +6,21 @@
  */
 import type { Handler } from './_lib';
 import {
+  SESSION_TTL_SECONDS,
+  bumpSessionVersion,
+  createSession,
   fail,
+  failRateLimited,
   getSessionContext,
   hashPassword,
+  isSecureRequest,
   json,
-  putUser,
+  passwordProblem,
+  rateLimit,
   readJson,
   requestIp,
   sameOriginError,
-  tooManyAttempts,
+  sessionCookie,
   verifyPassword,
 } from './_lib';
 
@@ -28,20 +34,22 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (!context) return fail(401, 'not_authenticated');
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
-  if (await tooManyAttempts(env, `password:${context.user.id}`, 6, 900_000)) {
-    return fail(429, 'rate_limited', 'Too many password attempts. Try again in 15 minutes.');
+  const accountLimit = await rateLimit(env, `password:${context.user.id}`, 6, 900);
+  if (accountLimit.limited) {
+    return failRateLimited(accountLimit.retryAfter, 'Too many password attempts. Try again in 15 minutes.');
   }
   const ip = requestIp(request);
-  if (await tooManyAttempts(env, `password:${ip}`, 12, 3600)) {
-    return fail(429, 'rate_limited', 'Too many password attempts from this network.');
+  const ipLimit = await rateLimit(env, `password:${ip}`, 12, 3600);
+  if (ipLimit.limited) {
+    return failRateLimited(ipLimit.retryAfter, 'Too many password attempts from this network.');
   }
 
   const body = await readJson<Body>(request);
   if (!body) return fail(400, 'bad_request', 'Expected a JSON body.');
 
   const next = body.newPassword ?? '';
-  if (next.length < 8) return fail(400, 'password_weak', 'Use at least 8 characters.');
-  if (next.length > 200) return fail(400, 'password_invalid', 'That password is too long.');
+  const weak = passwordProblem(next);
+  if (weak) return fail(400, 'password_weak', weak);
 
   if (context.user.pw) {
     const current = body.currentPassword ?? '';
@@ -52,6 +60,16 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   }
 
   context.user.pw = await hashPassword(next);
-  await putUser(env, context.user);
-  return json({ ok: true, message: 'Password updated.' });
+  // Rotate the session id: every session issued before this point dies, and
+  // even a stolen copy of this browser's old cookie stops working.
+  const expires = context.session.expiresAt;
+  const remaining = expires
+    ? Math.max(60, Math.ceil((expires - Date.now()) / 1000))
+    : SESSION_TTL_SECONDS;
+  await bumpSessionVersion(env, context.user);
+  const { id } = await createSession(env, context.user, context.session.provider, remaining);
+  return json(
+    { ok: true, message: 'Password updated. Other sessions were signed out.' },
+    { headers: { 'set-cookie': sessionCookie(id, remaining, isSecureRequest(request)) } },
+  );
 };

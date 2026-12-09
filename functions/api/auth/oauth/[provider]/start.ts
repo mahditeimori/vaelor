@@ -8,6 +8,7 @@ import type { Handler, Env } from '../../_lib';
 import {
   OAUTH_STATE_TTL,
   fail,
+  memoryRateLimit,
   originOf,
   randomToken,
   redirect,
@@ -49,6 +50,15 @@ export const onRequestGet: Handler = async ({ request, env, params }) => {
 
   if (!providerConfigured(env, provider)) {
     return redirect(`${origin}/login.html?error=oauth_not_configured&provider=${provider}`);
+  }
+
+  const burst = memoryRateLimit(
+    `oauth-start:${request.headers.get('cf-connecting-ip') ?? 'unknown'}`,
+    30,
+    60,
+  );
+  if (burst.limited) {
+    return redirect(`${origin}/login.html?error=rate_limited`);
   }
 
   const url = new URL(request.url);

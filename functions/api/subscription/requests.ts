@@ -6,13 +6,24 @@
  * localStorage.
  */
 import type { Handler } from '../auth/_lib';
-import { fail, getSessionContext, isOwnerEmail, json } from '../auth/_lib';
+import {
+  fail,
+  failRateLimited,
+  getSessionContext,
+  isOwnerEmail,
+  json,
+  memoryRateLimit,
+} from '../auth/_lib';
 import { REQUEST_INDEX, type UpgradeRequest } from './request';
 
 export const onRequestGet: Handler = async ({ request, env }) => {
   const context = await getSessionContext(request, env);
   if (!context) return fail(401, 'not_authenticated');
   if (!isOwnerEmail(env, context.user.email)) return fail(403, 'not_owner', 'Owner access required.');
+  const limit = memoryRateLimit(`sub-requests:${context.user.id}`, 60, 60);
+  if (limit.limited) {
+    return failRateLimited(limit.retryAfter, 'Too many request-list checks. Try again shortly.');
+  }
 
   const raw = await env.AUTH.get(REQUEST_INDEX, 'json');
   const index = Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [];

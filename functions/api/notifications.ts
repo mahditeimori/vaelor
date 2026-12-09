@@ -7,13 +7,15 @@
 import type { Env, Handler } from './auth/_lib';
 import {
   fail,
+  failRateLimited,
   getSessionContext,
   isOwnerEmail,
   json,
+  memoryRateLimit,
   readJson,
   requestIp,
+  rateLimit,
   sameOriginError,
-  tooManyAttempts,
 } from './auth/_lib';
 
 export const NOTIFICATIONS_KV_KEY = 'notifications:feed';
@@ -60,6 +62,10 @@ export async function appendNotification(
 export const onRequestGet: Handler = async ({ request, env }) => {
   const context = await getSessionContext(request, env);
   if (!context) return fail(401, 'not_authenticated');
+  const pollLimit = memoryRateLimit(`notifications:${context.user.id}`, 120, 60);
+  if (pollLimit.limited) {
+    return failRateLimited(pollLimit.retryAfter, 'Too many notification checks. Try again shortly.');
+  }
 
   const url = new URL(request.url);
   const sinceRaw = Number(url.searchParams.get('since') ?? 0);
@@ -83,11 +89,13 @@ export const onRequestPost: Handler = async ({ request, env }) => {
   if (!isOwnerEmail(env, context.user.email)) return fail(403, 'not_owner', 'Owner access required.');
   const originError = sameOriginError(request, env);
   if (originError) return fail(403, originError);
-  if (await tooManyAttempts(env, `owner-notif:${context.user.id}`, 30, 3600)) {
-    return fail(429, 'rate_limited', 'Too many notices. Try again later.');
+  const ownerLimit = await rateLimit(env, `owner-notif:${context.user.id}`, 30, 3600);
+  if (ownerLimit.limited) {
+    return failRateLimited(ownerLimit.retryAfter, 'Too many notices. Try again later.');
   }
-  if (await tooManyAttempts(env, `owner-notif:${requestIp(request)}`, 120, 3600)) {
-    return fail(429, 'rate_limited', 'Too many notices from this network.');
+  const ipLimit = await rateLimit(env, `owner-notif:${requestIp(request)}`, 120, 3600);
+  if (ipLimit.limited) {
+    return failRateLimited(ipLimit.retryAfter, 'Too many notices from this network.');
   }
 
   const body = await readJson<PostBody>(request);
