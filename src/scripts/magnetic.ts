@@ -24,6 +24,9 @@ const MAGNETIC_SELECTOR = [
   '.nw-btn',
   '.analyze-btn',
   '.nav-cta',
+  '.nav-signin',
+  '.nav-link',
+  '.home-toggle',
   '.btn-primary-crimson',
   '.btn-secondary-glass',
 ].join(',');
