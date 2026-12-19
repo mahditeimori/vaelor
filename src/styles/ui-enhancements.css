@@ -96,6 +96,40 @@ body {
 .btn-ghost:hover { border-color: rgba(224,168,74,0.55); color: var(--bone); }
 .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
+/* Magnetic pull (src/scripts/magnetic.ts): JS drives the standalone
+   `translate` property so it composes with existing hover transforms.
+   The class only exists while a pointer is over a control. */
+.is-magnetic {
+  position: relative;
+  overflow: hidden;
+  will-change: translate;
+}
+.is-magnetic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 90px at var(--mag-glow-x, 50%) var(--mag-glow-y, 50%),
+    rgba(255, 255, 255, 0.3),
+    rgba(255, 255, 255, 0) 70%
+  );
+  mix-blend-mode: screen;
+  opacity: var(--mag-glow-opacity, 0);
+  transition: opacity 0.2s ease;
+}
+.is-magnetic-press {
+  animation: magPress 0.14s ease forwards;
+}
+@keyframes magPress {
+  to { scale: 0.96; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-magnetic { will-change: auto; }
+  .is-magnetic-press { animation: none; }
+}
+
 /* ------------------------------------------------------------------ */
 /* Motion */
 /* ------------------------------------------------------------------ */

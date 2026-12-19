@@ -3,6 +3,7 @@
  * English-only site. Idempotent — safe to import from every layout.
  */
 import { mountCollapsibles } from './collapsible.ts';
+import { mountMagneticButtons } from './magnetic.ts';
 
 function mountScrollProgress(): void {
   const bar = document.getElementById('scrollProgress');
@@ -62,4 +63,5 @@ export function mountUI(): void {
   mountReveals();
   mountClosers();
   mountCollapsibles();
+  mountMagneticButtons();
 }
