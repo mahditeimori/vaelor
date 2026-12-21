@@ -26,13 +26,13 @@
   },
   "devDependencies": {
     "typescript": "^5.9.3",
-    "wrangler": "^4.0.0"
+    "wrangler": "^4.176.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "astro": "^7.3.3",
-    "lightweight-charts": "^5.2.1",
-    "three": "^0.186.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "astro": "^7.5.2",
+    "lightweight-charts": "^5.4.0",
+    "three": "^0.187.0",
     "zod": "^4.6.7"
   }
 }
