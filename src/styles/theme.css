@@ -1112,3 +1112,67 @@ body,
   }
   .theme-toggle:active { transform: none; }
 }
+
+
+/* --------------------------------------------------------------------------
+   Member topbar search + quick nav buttons
+   -------------------------------------------------------------------------- */
+html[data-theme="light"] .md-search {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: var(--border);
+}
+html[data-theme="light"] .md-search:focus-within {
+  background: #ffffff;
+  border-color: rgba(104, 66, 232, 0.32);
+  box-shadow: 0 0 0 3px rgba(104, 66, 232, 0.08), 0 10px 28px rgba(36, 24, 78, 0.08);
+}
+html[data-theme="light"] .md-search-kbd {
+  background: rgba(24, 18, 43, 0.04);
+  border-color: rgba(24, 18, 43, 0.1);
+  color: var(--text-faint);
+}
+html[data-theme="light"] .md-search-results {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(104, 66, 232, 0.16);
+  box-shadow: 0 18px 44px rgba(36, 24, 78, 0.12);
+}
+html[data-theme="light"] .md-search-item:hover,
+html[data-theme="light"] .md-search-item.is-active {
+  background: rgba(104, 66, 232, 0.06);
+  border-color: rgba(104, 66, 232, 0.14);
+}
+html[data-theme="light"] .md-search-item:hover .md-search-arrow,
+html[data-theme="light"] .md-search-item.is-active .md-search-arrow {
+  color: var(--accent);
+}
+html[data-theme="light"] .md-top-btn {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(24, 18, 43, 0.1);
+  color: var(--text-dim);
+}
+html[data-theme="light"] .md-top-btn:hover {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(104, 66, 232, 0.28);
+  color: var(--text);
+  box-shadow: 0 10px 28px rgba(36, 24, 78, 0.1), inset 0 1px 0 rgba(255,255,255,0.9);
+}
+html[data-theme="light"] .md-top-btn:hover i { color: var(--accent); }
+html[data-theme="light"] .md-top-btn.is-current {
+  background: rgba(104, 66, 232, 0.08);
+  border-color: rgba(104, 66, 232, 0.22);
+  color: var(--text);
+}
+html[data-theme="light"] .md-top-btn.is-current i { color: var(--accent); }
+html[data-theme="light"] .md-nav-link:hover {
+  background: rgba(104, 66, 232, 0.06);
+  border-color: rgba(104, 66, 232, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 8px 18px rgba(36,24,78,0.06);
+}
+html[data-theme="light"] .md-quick-action:hover {
+  border-color: rgba(104, 66, 232, 0.34);
+  background: linear-gradient(145deg, rgba(104,66,232,0.10), rgba(255,255,255,0.82));
+  box-shadow: 0 18px 38px -14px rgba(104, 66, 232, 0.24), inset 0 1px 0 rgba(255,255,255,0.9);
+}
+html[data-theme="light"] .md-feature:hover {
+  box-shadow: 0 14px 30px rgba(36,24,78,0.1), inset 0 1px 0 rgba(255,255,255,0.9);
+}
