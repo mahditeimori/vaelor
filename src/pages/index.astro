@@ -1,30 +1,76 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import CommandBar from '../components/CommandBar.astro';
+import '../styles/home-stage.css';
 ---
 
 <BaseLayout title="Vaelor Trading Intelligence" description="Institutional-grade macro analysis, execution and market structure in one workspace.">
   <main class="saas-page home-page" dir="ltr">
-    <section class="saas-hero home-hero">
-      <span class="saas-pill">Introducing <span class="saas-pill-accent">Vaelor Trading Intelligence</span></span>
-      <h1 class="saas-h1">Vaelor Trading Intelligence</h1>
-      <p class="saas-lede">
-        Institutional-grade macro analysis, execution and market structure in one workspace.
-      </p>
+    <section class="home-stage" data-home-stage aria-labelledby="homeTitle">
+      <canvas id="marketField" class="home-stage-canvas" aria-hidden="true"></canvas>
 
-      <a
-        class="home-toggle"
-        href="/member/dashboard"
-        aria-label="Open member dashboard"
-      >
-        <span class="home-toggle-track" aria-hidden="true"><span class="home-toggle-thumb"></span></span>
-        <span class="home-toggle-text">Member dashboard</span>
-        <i class="fa-solid fa-arrow-right home-toggle-arrow" aria-hidden="true"></i>
-      </a>
+      <div class="home-ornaments" aria-hidden="true">
+        <div class="home-beam"></div>
+        <div class="home-orb home-orb-violet"></div>
+        <div class="home-orb home-orb-gold"></div>
+        <div class="home-rings"><span></span><span></span><span></span></div>
+        <div class="home-horizon"></div>
+        <div class="home-fallback-chart">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
 
-      <div class="saas-cta-row">
-        <a class="saas-btn saas-btn-secondary" href="/docs">Read the docs</a>
-        <a class="saas-btn saas-btn-secondary" href="/news">Market news</a>
+      <div class="home-stage-scrim" aria-hidden="true"></div>
+
+      <div class="home-hero home-content">
+        <span class="saas-pill home-pill">
+          <span class="home-pill-dot" aria-hidden="true"></span>
+          <span class="home-pill-text">Institutional Macro <span class="saas-pill-accent">·</span> Market Structure <span class="saas-pill-accent">·</span> Execution</span>
+        </span>
+
+        <h1 id="homeTitle" class="saas-h1 home-title">Vaelor <span class="home-title-accent">Trading Intelligence</span></h1>
+
+        <p class="saas-lede home-lede">
+          Institutional-grade macro analysis, execution and market structure in one workspace.
+        </p>
+
+        <CommandBar />
+
+        <div class="home-actions">
+          <a
+            class="home-toggle"
+            href="/member/dashboard"
+            aria-label="Open member dashboard"
+          >
+            <span class="home-toggle-track" aria-hidden="true"><span class="home-toggle-thumb"></span></span>
+            <span class="home-toggle-text">Member dashboard</span>
+            <i class="fa-solid fa-arrow-right home-toggle-arrow" aria-hidden="true"></i>
+          </a>
+          <a class="home-floor-link" href="/floor">Explore the trading floor <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        </div>
+
+        <ul class="home-telemetry" aria-label="Coverage">
+          <li>XAU/USD</li>
+          <li>DXY</li>
+          <li>NQ · ES · YM</li>
+          <li>CFTC COT</li>
+          <li>MT5 Bridge</li>
+        </ul>
+      </div>
+
+      <div class="home-scroll-cue" aria-hidden="true">
+        <span class="home-scroll-label">Scroll</span>
+        <span class="home-scroll-line"></span>
       </div>
     </section>
   </main>
+
+  <script>
+    import { mountMarketField } from '../scripts/market-field.ts';
+    import { mountCommandBar } from '../scripts/command-bar.ts';
+
+    mountMarketField(document.getElementById('marketField') as HTMLCanvasElement | null);
+    mountCommandBar();
+  </script>
 </BaseLayout>

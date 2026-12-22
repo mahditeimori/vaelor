@@ -1,0 +1,509 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/floor.css';
+
+type ZoneId = 'macro' | 'structure' | 'execution' | 'lab';
+
+interface StationSignal {
+  k: string;
+  v: string;
+}
+
+interface Station {
+  id: string;
+  zoneId: ZoneId;
+  zone: string;
+  title: string;
+  kicker: string;
+  descriptor: string;
+  summary: string;
+  chip: string;
+  signals: StationSignal[];
+  href: string;
+  linkLabel: string;
+  x: number;
+  y: number;
+  accent?: 'gold';
+}
+
+interface ZonePlate {
+  id: ZoneId;
+  label: string;
+  sub: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  labelX: number;
+  labelY: number;
+  anchor?: 'end';
+}
+
+interface Conduit {
+  from: string;
+  to: string;
+  d: string;
+}
+
+const stations: Station[] = [
+  {
+    id: 'macro-vault',
+    zoneId: 'macro',
+    zone: 'Macro Wing',
+    title: 'Macro Vault',
+    kicker: 'Macro regime · CFTC positioning',
+    descriptor: 'CFTC positioning, open interest & rates regime.',
+    summary:
+      'The regime room. Weekly CFTC positioning, open interest and rates context for the seven instruments Vaelor tracks — normalized, auto-synced and read before the week opens.',
+    chip: 'CFTC · weekly',
+    signals: [
+      { k: 'CFTC report', v: 'Weekly · auto-synced' },
+      { k: 'Tracked instruments', v: '7' },
+      { k: 'Regime lens', v: 'Rates · FX · Metals · Index futures' },
+    ],
+    href: '/dashboard',
+    linkLabel: 'Open macro dashboard',
+    x: 460,
+    y: 460,
+  },
+  {
+    id: 'positioning-room',
+    zoneId: 'macro',
+    zone: 'Macro Wing',
+    title: 'Positioning Room',
+    kicker: 'Who is on the other side',
+    descriptor: 'Commercials vs large speculators, decoded.',
+    summary:
+      'Commercials versus large speculators, decoded. See who is accumulating, who is exiting, and how positioning shifted over the past week before you commit to a bias.',
+    chip: 'Commercial vs spec',
+    signals: [
+      { k: 'Commercial net', v: 'Hedger positioning' },
+      { k: 'Large spec net', v: 'Speculative positioning' },
+      { k: 'Weekly Δ', v: 'Week-over-week change' },
+    ],
+    href: '/docs/05-market-structure',
+    linkLabel: 'Read positioning guide',
+    x: 790,
+    y: 225,
+  },
+  {
+    id: 'structure-deck',
+    zoneId: 'structure',
+    zone: 'Structure Floor',
+    title: 'Structure Deck',
+    kicker: 'Market structure, mapped',
+    descriptor: 'Break of structure, liquidity, order blocks & FVG.',
+    summary:
+      'The reading room for price structure. Break of structure and change of character, liquidity resting above and below, order blocks and fair value gaps — one consistent vocabulary for every chart.',
+    chip: 'BOS / CHoCH',
+    signals: [
+      { k: 'Regime shifts', v: 'BOS / CHoCH' },
+      { k: 'Liquidity', v: 'Pools · sweeps' },
+      { k: 'Zones', v: 'Order blocks · FVG' },
+    ],
+    href: '/docs/05-market-structure',
+    linkLabel: 'Study market structure',
+    x: 1170,
+    y: 550,
+  },
+  {
+    id: 'gold-desk',
+    zoneId: 'structure',
+    zone: 'Structure Floor',
+    title: 'Gold Desk',
+    kicker: 'XAU/USD · live terminal',
+    descriptor: 'XAU/USD live terminal and macro context.',
+    summary:
+      'Gold is the Vaelor benchmark. Follow XAU/USD on a live candle feed, then read it against the dollar, real yields and positioning — structure and macro context on one screen.',
+    chip: 'XAU/USD · live feed',
+    signals: [
+      { k: 'XAU/USD price', v: 'Live feed offline' },
+      { k: 'Trading window', v: '24/5 stream' },
+      { k: 'View', v: 'Candles + structure' },
+    ],
+    href: '/terminal',
+    linkLabel: 'Open live terminal',
+    x: 900,
+    y: 810,
+    accent: 'gold',
+  },
+  {
+    id: 'index-pit',
+    zoneId: 'structure',
+    zone: 'Structure Floor',
+    title: 'Index Futures Pit',
+    kicker: 'NQ · ES · YM · CME futures',
+    descriptor: 'NQ · ES · YM volume and open interest.',
+    summary:
+      'Where macro meets risk appetite. Track Nasdaq, S&P 500 and Dow futures through volume and open interest to see whether the move is being built or unwound.',
+    chip: 'NQ · ES · YM',
+    signals: [
+      { k: 'Contracts', v: 'NQ / ES / YM' },
+      { k: 'Flow', v: 'CME volume' },
+      { k: 'Conviction', v: 'Open interest' },
+    ],
+    href: '/terminal',
+    linkLabel: 'Open futures terminal',
+    x: 1380,
+    y: 870,
+  },
+  {
+    id: 'execution-bridge',
+    zoneId: 'execution',
+    zone: 'Execution Pit',
+    title: 'Execution Bridge',
+    kicker: 'Signal → risk gate → MT5',
+    descriptor: 'Signals become risk-gated MT5 orders.',
+    summary:
+      'The bridge from idea to fill. Every signal becomes a risk-gated order routed through the MT5 bridge, with position sizing checked before the ticket is ever sent.',
+    chip: 'MT5 bridge',
+    signals: [
+      { k: 'Routing', v: 'MT5 bridge' },
+      { k: 'Pre-trade checks', v: 'Risk gates' },
+      { k: 'In-position', v: 'One-click management' },
+    ],
+    href: '/execution',
+    linkLabel: 'Open execution desk',
+    x: 1920,
+    y: 540,
+  },
+  {
+    id: 'signal-engine',
+    zoneId: 'execution',
+    zone: 'Execution Pit',
+    title: 'Signal Engine',
+    kicker: 'Rules on closed candles',
+    descriptor: 'Rules evaluated on the last closed candle.',
+    summary:
+      'Signals are evaluated only on the last closed candle, so nothing repaints. Each carries an entry, stop and target, generated by owner strategies with a written thesis behind it.',
+    chip: 'Last closed candle',
+    signals: [
+      { k: 'Evaluation', v: 'Last closed candle' },
+      { k: 'Ticket', v: 'Entry · stop · target' },
+      { k: 'Source', v: 'Owner strategies' },
+    ],
+    href: '/member',
+    linkLabel: 'View signals',
+    x: 1920,
+    y: 890,
+  },
+  {
+    id: 'news-wire',
+    zoneId: 'lab',
+    zone: 'Intelligence Lab',
+    title: 'News Wire',
+    kicker: 'Event risk, before the print',
+    descriptor: 'Event risk and macro calendar before it prints.',
+    summary:
+      'Macro releases and high-impact events gathered into one calendar with automated analysis ahead of the print — so you size down, hedge or stand aside before the market reacts.',
+    chip: 'High-impact events',
+    signals: [
+      { k: 'Coverage', v: 'Economic calendar' },
+      { k: 'Focus', v: 'High-impact events' },
+      { k: 'Pre-print brief', v: 'Automated analysis' },
+    ],
+    href: '/news',
+    linkLabel: 'Open news wire',
+    x: 520,
+    y: 1180,
+  },
+  {
+    id: 'ai-desk',
+    zoneId: 'lab',
+    zone: 'Intelligence Lab',
+    title: 'AI Desk',
+    kicker: 'Machine access, plain JSON',
+    descriptor: 'MCP + REST access for machine analysis.',
+    summary:
+      'The same floor, exposed for machine analysis. Connect an agent over MCP or call the plain JSON REST endpoints — no SDK, no lock-in, open CORS.',
+    chip: 'MCP over HTTP',
+    signals: [
+      { k: 'Agent access', v: 'MCP over HTTP' },
+      { k: 'Data access', v: 'Plain JSON REST' },
+      { k: 'Access', v: 'Open CORS' },
+    ],
+    href: '/ai',
+    linkLabel: 'Open AI desk',
+    x: 1260,
+    y: 1250,
+  },
+];
+
+const zones: ZonePlate[] = [
+  { id: 'macro', label: 'Macro Wing', sub: 'Zone 01 · Regime & positioning', x: 150, y: 80, w: 880, h: 390, labelX: 190, labelY: 124 },
+  { id: 'structure', label: 'Structure Floor', sub: 'Zone 02 · Price & futures', x: 650, y: 410, w: 950, h: 600, labelX: 690, labelY: 454 },
+  { id: 'execution', label: 'Execution Pit', sub: 'Zone 03 · Signals & routing', x: 1660, y: 310, w: 610, h: 740, labelX: 1700, labelY: 356 },
+  { id: 'lab', label: 'Intelligence Lab', sub: 'Zone 04 · News & machine desk', x: 250, y: 1040, w: 1400, h: 380, labelX: 1612, labelY: 1082, anchor: 'end' },
+];
+
+// Conduits run centre-to-centre and pass beneath the glass station cards.
+const conduits: Conduit[] = [
+  { from: 'macro-vault', to: 'positioning-room', d: 'M 460 460 Q 560 200 790 225' },
+  { from: 'positioning-room', to: 'structure-deck', d: 'M 790 225 C 1000 240, 1140 360, 1170 550' },
+  { from: 'structure-deck', to: 'gold-desk', d: 'M 1170 550 C 1160 690, 1180 820, 900 810' },
+  { from: 'gold-desk', to: 'execution-bridge', d: 'M 900 810 C 1120 700, 1400 620, 1920 540' },
+  { from: 'execution-bridge', to: 'signal-engine', d: 'M 1920 540 Q 2300 715 1920 890' },
+  { from: 'index-pit', to: 'execution-bridge', d: 'M 1380 870 C 1520 740, 1660 560, 1920 540' },
+  { from: 'news-wire', to: 'structure-deck', d: 'M 520 1180 C 330 960, 560 600, 1170 550' },
+  { from: 'ai-desk', to: 'signal-engine', d: 'M 1260 1250 C 1520 1230, 1840 1120, 1920 890' },
+  { from: 'ai-desk', to: 'macro-vault', d: 'M 1260 1250 C 1180 1460, 150 1450, 140 1100 C 120 700, 200 330, 460 460' },
+];
+
+const iconOpen =
+  '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+
+const icons: Record<string, string> = {
+  'macro-vault': `${iconOpen}<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 2.6 14.6 0 17M12 3.5c-2.6 2.4-2.6 14.6 0 17"/></svg>`,
+  'positioning-room': `${iconOpen}<path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h5M13 12h7"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/><circle cx="11" cy="12" r="2"/></svg>`,
+  'structure-deck': `${iconOpen}<path d="M3 19h5v-4h4v-4h4V7h5"/><circle cx="8" cy="19" r="1.4"/><circle cx="12" cy="15" r="1.4"/><circle cx="16" cy="11" r="1.4"/><circle cx="20" cy="7" r="1.4"/><path d="M3 6l4 3M21 19l-4-3" opacity=".45"/></svg>`,
+  'gold-desk': `${iconOpen}<path d="M12 3l8 6-8 12L4 9l8-6z"/><path d="M4 9h16M9 9l3 12 3-12M12 3l-3 6M12 3l3 6"/></svg>`,
+  'index-pit': `${iconOpen}<path d="M7 3.5V7M7 17v3.5M17 3v4M17 14v5.5M12 8v2M12 17v3.5"/><rect x="5" y="7" width="4" height="10" rx="1"/><rect x="15" y="7" width="4" height="7" rx="1"/><rect x="10" y="10" width="4" height="7" rx="1"/></svg>`,
+  'execution-bridge': `${iconOpen}<path d="M13 2.5L5.5 13.5H11L10 21.5l8-11.5h-5.6L13 2.5z"/></svg>`,
+  'signal-engine': `${iconOpen}<circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/></svg>`,
+  'news-wire': `${iconOpen}<rect x="3.5" y="5" width="14" height="14" rx="2"/><path d="M17.5 9H19a1.5 1.5 0 011.5 1.5V17a2 2 0 01-2 2h-13M7 9h7M7 12.5h7M7 16h4"/></svg>`,
+  'ai-desk': `${iconOpen}<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/><rect x="10.5" y="10.5" width="3" height="3" rx=".5"/></svg>`,
+};
+
+const stationIndex = new Map(stations.map((s, i) => [s.id, i]));
+
+// Detail-panel payload. Rendered as a static JSON island; read by floor.ts.
+const stationIsland = stations.map((s) => ({
+  id: s.id,
+  zone: s.zone,
+  title: s.title,
+  kicker: s.kicker,
+  summary: s.summary,
+  signals: s.signals,
+  href: s.href,
+  linkLabel: s.linkLabel,
+}));
+const stationJson = JSON.stringify(stationIsland).replace(/</g, '\\u003c');
+---
+
+<BaseLayout
+  title="The Trading Floor"
+  description="An explorable map of the Vaelor trading floor — macro, market structure, signal and execution stations in one space."
+>
+  <main class="floor-page" dir="ltr" data-floor data-api="https://trading-llc-mcp.mahdi-t8256.workers.dev">
+    <!-- ============================ VIEWPORT / WORLD ============================ -->
+    <div
+      class="floor-viewport"
+      data-floor-viewport
+      tabindex="0"
+      role="group"
+      aria-roledescription="interactive map"
+      aria-label="Vaelor trading floor map"
+      aria-describedby="floorHint floorKeys"
+    >
+      <div class="floor-world" data-floor-world>
+        <svg class="floor-svg" viewBox="0 0 2400 1500" width="2400" height="1500" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="floorConduitGrad" gradientUnits="userSpaceOnUse" x1="140" y1="1380" x2="2100" y2="420">
+              <stop offset="0" class="floor-stop floor-stop-a" />
+              <stop offset="0.52" class="floor-stop floor-stop-b" />
+              <stop offset="1" class="floor-stop floor-stop-c" />
+            </linearGradient>
+          </defs>
+
+          <!-- decorative rings, axes and survey marks -->
+          <g class="floor-svg-decor">
+            <circle cx="1200" cy="745" r="250" />
+            <circle cx="1200" cy="745" r="520" />
+            <circle cx="1200" cy="745" r="790" />
+            <path d="M1200 130V1360M440 745H1960" class="floor-svg-axis" />
+            <circle cx="1200" cy="745" r="9" class="floor-svg-axis-node" />
+            <path d="M90 90h34M90 90v34M2310 90h-34M2310 90v34M90 1410h34M90 1410v-34M2310 1410h-34M2310 1410v-34" class="floor-svg-bracket" />
+            <path d="M150 470H1030M650 1010H1600M1660 1050H2270M250 1420H1650" class="floor-svg-tickline" />
+            <text x="1200" y="1436" text-anchor="middle" class="floor-svg-note">VAELOR FLOOR PLATE · 2400 × 1500 · NORTH UP</text>
+            <text x="96" y="118" class="floor-svg-note">N 40°42′ / GRID A–J</text>
+            <text x="2304" y="1392" text-anchor="end" class="floor-svg-note">E 74°00′ / GRID 1–9</text>
+            <text x="1200" y="700" text-anchor="middle" class="floor-svg-ring-label">ONE SPACE · NINE STATIONS</text>
+          </g>
+
+          <!-- zone plates -->
+          <g class="floor-svg-zones">
+            {zones.map((z) => (
+              <g class={`floor-zone floor-zone--${z.id}`} data-zone={z.id}>
+                <rect class="floor-zone-plate" x={z.x} y={z.y} width={z.w} height={z.h} rx="34" />
+                <rect class="floor-zone-inner" x={z.x + 12} y={z.y + 12} width={z.w - 24} height={z.h - 24} rx="24" />
+                <text class="floor-zone-label" x={z.labelX} y={z.labelY} text-anchor={z.anchor ?? 'start'}>{z.label.toUpperCase()}</text>
+                <text class="floor-zone-sub" x={z.labelX} y={z.labelY + 24} text-anchor={z.anchor ?? 'start'}>{z.sub.toUpperCase()}</text>
+                <path
+                  class="floor-zone-corner"
+                  d={`M${z.x + 34} ${z.y + 64}v-16a14 14 0 0 1 14-14h18`}
+                />
+              </g>
+            ))}
+          </g>
+
+          <!-- conduits -->
+          <g class="floor-svg-conduits">
+            {conduits.map((c) => (
+              <g class="floor-conduit" data-from={c.from} data-to={c.to}>
+                <path class="floor-conduit-base" d={c.d} />
+                <path class="floor-conduit-flow" d={c.d} />
+              </g>
+            ))}
+          </g>
+
+          <!-- station footprints (survey crosshairs) -->
+          <g class="floor-svg-marks">
+            {stations.map((s) => (
+              <g class="floor-mark" data-mark={s.id} transform={`translate(${s.x} ${s.y})`}>
+                <circle r="236" />
+                <path d="M-262 0h28M262 0h-28M0 -262v28M0 262v-28" />
+              </g>
+            ))}
+          </g>
+        </svg>
+
+        <!-- stations -->
+        {stations.map((s, i) => (
+          <button
+            type="button"
+            class:list={['floor-station', `floor-station--${s.zoneId}`, s.accent === 'gold' && 'floor-station--gold']}
+            data-station={s.id}
+            data-zone={s.zoneId}
+            style={`--x:${s.x}px;--y:${s.y}px;--i:${i}`}
+            aria-expanded="false"
+            aria-controls="floorPanel"
+            aria-haspopup="dialog"
+          >
+            <span class="floor-station-head">
+              <span class="floor-station-node" aria-hidden="true" set:html={icons[s.id]}></span>
+              <span class="floor-station-title">{s.title}</span>
+              <span class="floor-station-index" aria-hidden="true">{String((stationIndex.get(s.id) ?? i) + 1).padStart(2, '0')}</span>
+            </span>
+            <span class="floor-station-desc">{s.descriptor}</span>
+            {s.accent === 'gold' ? (
+              <span class="floor-station-chip floor-station-chip--live" data-gold-chip data-state="loading">
+                <i class="floor-dot" aria-hidden="true"></i>
+                <span data-gold-chip-text>XAU/USD · live feed</span>
+              </span>
+            ) : (
+              <span class="floor-station-chip">{s.chip}</span>
+            )}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <!-- ============================ HUD OVERLAYS ============================ -->
+    <div class="floor-hud">
+      <header class="floor-title">
+        <p class="floor-kicker">THE VAELOR FLOOR · EXPLORABLE MAP</p>
+        <h1>Walk the <em>trading floor</em></h1>
+        <p class="floor-lede">
+          Nine stations, one workflow — from macro regime to risk-gated execution. Drag to pan, zoom in, and open any desk.
+        </p>
+      </header>
+
+      <div class="floor-hud-right">
+        <div class="floor-ticker" data-floor-ticker data-state="loading">
+          <span class="floor-ticker-symbol">XAU/USD</span>
+          <strong class="floor-ticker-price" data-ticker-price>Syncing</strong>
+          <span class="floor-ticker-change" data-ticker-change>5D spot</span>
+        </div>
+        <div class="floor-controls" role="group" aria-label="Map controls">
+          <button type="button" class="floor-ctrl" data-floor-zoom="in" aria-label="Zoom in">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+          </button>
+          <button type="button" class="floor-ctrl" data-floor-zoom="out" aria-label="Zoom out">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 10h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+          </button>
+          <button type="button" class="floor-ctrl floor-ctrl--fit" data-floor-fit aria-label="Fit the whole floor into view">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span>Fit</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="floor-hint" id="floorHint">
+        <span class="floor-hint-pointer">DRAG to pan · SCROLL to zoom · CLICK a station</span>
+        <span class="floor-hint-touch">DRAG to pan · PINCH to zoom · TAP a station</span>
+      </p>
+      <p class="floor-keys" id="floorKeys">Keyboard: arrow keys pan · + and − zoom · 0 fits the floor</p>
+
+      <ul class="floor-legend" aria-label="Floor zones">
+        <li class="floor-legend-item" aria-label="Macro Wing" title="Macro Wing">
+          <i class="floor-legend-swatch floor-legend-swatch--violet" aria-hidden="true"></i><span aria-hidden="true">Macro</span>
+        </li>
+        <li class="floor-legend-item" aria-label="Structure Floor" title="Structure Floor">
+          <i class="floor-legend-swatch floor-legend-swatch--violet" aria-hidden="true"></i><span aria-hidden="true">Structure</span>
+        </li>
+        <li class="floor-legend-item" aria-label="Execution Pit" title="Execution Pit">
+          <i class="floor-legend-swatch floor-legend-swatch--gold" aria-hidden="true"></i><span aria-hidden="true">Execution</span>
+        </li>
+        <li class="floor-legend-item" aria-label="Intelligence Lab" title="Intelligence Lab">
+          <i class="floor-legend-swatch floor-legend-swatch--violet" aria-hidden="true"></i><span aria-hidden="true">Lab</span>
+        </li>
+      </ul>
+
+      <button
+        type="button"
+        class="floor-minimap"
+        data-floor-minimap
+        aria-label="Minimap. Click, drag or press Enter to recenter the floor map"
+      >
+        <svg viewBox="0 0 2400 1500" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <rect class="floor-minimap-world" x="150" y="80" width="2120" height="1340" rx="46" />
+          {zones.map((z) => (
+            <rect class={`floor-minimap-zone floor-minimap-zone--${z.id}`} x={z.x} y={z.y} width={z.w} height={z.h} rx="46" />
+          ))}
+          {conduits.map((c) => {
+            const from = stations.find((s) => s.id === c.from);
+            const to = stations.find((s) => s.id === c.to);
+            return from && to ? (
+              <line class="floor-minimap-link" x1={from.x} y1={from.y} x2={to.x} y2={to.y} />
+            ) : null;
+          })}
+          {stations.map((s) => (
+            <circle class={`floor-minimap-dot${s.accent === 'gold' ? ' is-gold' : ''}`} data-dot={s.id} cx={s.x} cy={s.y} r="46" />
+          ))}
+          <rect class="floor-minimap-view" data-minimap-view x="0" y="0" width="2400" height="1500" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- ============================ DETAIL PANEL ============================ -->
+    <aside
+      class="floor-panel"
+      id="floorPanel"
+      data-floor-panel
+      role="dialog"
+      aria-modal="false"
+      aria-label="Station details"
+      aria-labelledby="floorPanelTitle"
+      aria-hidden="true"
+      tabindex="-1"
+    >
+      <div class="floor-panel-head">
+        <p class="floor-panel-zone" data-panel-zone>Station</p>
+        <button type="button" class="floor-panel-close" data-panel-close aria-label="Close station details">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+        </button>
+      </div>
+      <h3 class="floor-panel-title" id="floorPanelTitle" data-panel-title>Station</h3>
+      <p class="floor-panel-kicker" data-panel-kicker></p>
+      <p class="floor-panel-summary" data-panel-summary></p>
+      <div class="floor-panel-signals">
+        <p class="floor-panel-label">STATION TELEMETRY</p>
+        <dl class="floor-signal-list" data-panel-signals></dl>
+      </div>
+      <div class="floor-panel-foot">
+        <a class="saas-btn saas-btn-primary floor-panel-link" data-panel-link href="/">
+          <span data-panel-link-label>Open desk</span>
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 15L15 5M7.5 5H15v7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </a>
+        <p class="floor-panel-esc"><kbd>Esc</kbd> to close<span class="floor-panel-count" data-panel-index></span></p>
+      </div>
+    </aside>
+
+    <script type="application/json" id="floorStations" set:html={stationJson}></script>
+  </main>
+</BaseLayout>
+
+<script>
+  import { mountFloor } from '../scripts/floor.ts';
+  mountFloor();
+</script>

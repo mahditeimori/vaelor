@@ -10,15 +10,25 @@ import '../styles/global.css';
 import '../styles/ui-enhancements.css';
 import '../styles/scroll-animations.css';
 import '../styles/saasui.css';
+import '../styles/theme.css';
+import '../styles/theme-pages.css';
 ---
 
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
+    <script is:inline>
+      (function () {
+        try {
+          var t = localStorage.getItem('vaelor-theme');
+          if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -36,6 +46,8 @@ import '../styles/saasui.css';
       // module runs, then gates docs and locked sections once the DOM is ready.
       import { applyMemberGate } from '../scripts/gate.ts';
       import { mountUI } from '../scripts/ui.ts';
+      import { initTheme } from '../scripts/theme.ts';
+      initTheme();
       applyMemberGate();
       mountUI();
     </script>
@@ -56,6 +68,7 @@ import '../styles/saasui.css';
           </a>
           <div class="nav-features nav-center">
             <a href="/" class="nav-link" data-i18n="nav.home" aria-current={Astro.url.pathname === '/' ? 'page' : undefined}>Overview</a>
+            <a href="/floor" class="nav-link" data-i18n="nav.floor" aria-current={Astro.url.pathname.startsWith('/floor') ? 'page' : undefined}>Floor</a>
             <a href="/dashboard" class="nav-link" data-i18n="nav.dashboard" aria-current={Astro.url.pathname.startsWith('/dashboard') ? 'page' : undefined}>Macro</a>
             <a href="/terminal" class="nav-link" data-i18n="nav.terminal" aria-current={Astro.url.pathname.startsWith('/terminal') ? 'page' : undefined}>Terminal</a>
             <a href="/execution" class="nav-link" data-i18n="nav.execution" aria-current={Astro.url.pathname.startsWith('/execution') ? 'page' : undefined}>Execution</a>
@@ -64,6 +77,10 @@ import '../styles/saasui.css';
           </div>
           <div class="nav-actions">
             <a href="/docs" class="nav-link" data-i18n="nav.docs" aria-label="Search docs">Docs</a>
+            <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light theme" title="Switch to light theme">
+              <svg class="tt-icon tt-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/></svg>
+              <svg class="tt-icon tt-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>
+            </button>
             <a href="/member/dashboard" class="nav-cta saas-btn saas-btn-primary" data-i18n="nav.openAccount">Open account</a>
           </div>
         </div>
@@ -76,6 +93,7 @@ import '../styles/saasui.css';
           Vaelor Trading Intelligence
         </div>
         <div class="mono" style="display:flex;gap:16px;font-size:0.7rem;letter-spacing:0.08em;color:var(--text-faint)">
+          <a href="/floor" data-i18n="nav.floor">Floor</a>
           <a href="/privacy" data-i18n="footer.privacy">Privacy</a>
           <a href="/terms" data-i18n="footer.terms">Terms</a>
           <a href="/docs">docs</a>

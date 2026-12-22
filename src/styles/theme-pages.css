@@ -1,0 +1,913 @@
+/* ==========================================================================
+   Vaelor theme layer — page-specific light overrides.
+   Imported LAST from BaseLayout.astro, after theme.css, global.css,
+   ui-enhancements.css and saasui.css. Every rule is scoped under
+   html[data-theme="light"] so dark mode stays untouched.
+
+   Sections:
+     1. terminal.astro   — market structure / macro terminal (.term-root)
+     2. dashboard.astro  — composite dashboard (.dash + shortcuts modal)
+     3. execution.astro  — MT5 execution desk (.ex)
+     4. news.astro       — economic calendar & AI panels (#newsPage)
+     5. ai.astro         — AI / MCP access page (.ai-page)
+
+   docs/*.astro, DocsSidebar.astro, privacy.astro and terms.astro contain
+   no hardcoded dark inline <style> rules, so they need no page overrides
+   beyond theme.css.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. terminal.astro — .term-root
+   -------------------------------------------------------------------------- */
+html[data-theme="light"] .term-root {
+  --tbg: #F6F4FB;
+  --tpanel: #FFFFFF;
+  --tpanel-raise: #F4F2FB;
+  --tborder: #DFDAEE;
+  --tborder-soft: #ECE8F6;
+  --ttxt: #18122B;
+  --tdim: #4A4463;
+  --tfaint: #766F8F;
+  --tacc: #6842E8;
+  --tgold: #8A671F;
+  --tgreen: #0B8A5F;
+  --tred: #C92D4C;
+  background: #F6F4FB;
+  color: #18122B;
+}
+
+html[data-theme="light"] .term-root .term-quickbar {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: #DFDAEE;
+  box-shadow: 0 8px 24px rgba(36, 24, 78, 0.06);
+}
+
+html[data-theme="light"] .term-root .tq-collapse-toggle {
+  background: rgba(104, 66, 232, 0.07);
+}
+
+html[data-theme="light"] .term-root .tq-link-ai {
+  border-color: rgba(138, 103, 31, 0.35);
+}
+
+html[data-theme="light"] .term-root .tq-instrument .asset-select {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+  color: #18122B;
+}
+
+html[data-theme="light"] .term-root .asset-select option,
+html[data-theme="light"] .term-root .tv-select option,
+html[data-theme="light"] .term-root .tq-instrument .asset-select option {
+  background: #FFFFFF;
+  color: #18122B;
+}
+
+html[data-theme="light"] .term-root .asset-select:focus {
+  box-shadow: 0 0 0 2px rgba(104, 66, 232, 0.22);
+}
+
+html[data-theme="light"] .term-root .asset-pill.active,
+html[data-theme="light"] .term-root .ctl-group button.active {
+  background: linear-gradient(135deg, #6842E8, #5A35D6);
+  border-color: transparent;
+  color: #fff;
+}
+
+html[data-theme="light"] .term-root .term-panel {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+  box-shadow: 0 8px 24px rgba(36, 24, 78, 0.05);
+}
+
+html[data-theme="light"] .term-root .ctl-group button {
+  background: #F6F4FB;
+}
+
+html[data-theme="light"] .term-root .hub-tabs {
+  background: #F4F2FB;
+  border-top-color: #ECE8F6;
+}
+
+html[data-theme="light"] .term-root .kpi {
+  background: #F4F2FB;
+  border-color: #E6E2F2;
+}
+
+html[data-theme="light"] .term-root .cot-legend-wrap {
+  background: rgba(24, 18, 43, 0.03);
+  border-color: #E6E2F2;
+}
+
+/* TradingView / lightweight-charts stay deep ink screens; host panels get
+   light borders so the inset reads as intentional in light mode. */
+html[data-theme="light"] .term-root .tv-wrap,
+html[data-theme="light"] .term-root .tv-cot-wrap {
+  background: #0E0C18;
+  border-top-color: #DFDAEE;
+}
+
+html[data-theme="light"] .term-root .tv-fallback {
+  background: #0E0C18;
+}
+
+html[data-theme="light"] .term-root .tv-fallback-inner {
+  color: #B8B3CF;
+}
+
+html[data-theme="light"] .term-root .tv-fallback-inner .panel-kicker {
+  color: #B9A6FF;
+}
+
+html[data-theme="light"] .term-root .cot-chart {
+  background: #0E0C18;
+  border-color: #DFDAEE;
+}
+
+/* Self-rendered SVG COT structure follows the light surface. */
+html[data-theme="light"] .term-root .finviz-main {
+  background: #F6F4FB;
+  border-color: #DFDAEE;
+}
+
+html[data-theme="light"] .term-root .finviz-thumb {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+}
+
+html[data-theme="light"] .term-root .fv-axis {
+  fill: #766F8F;
+}
+
+html[data-theme="light"] .term-root .fv-zero {
+  stroke: #CFC8E4;
+}
+
+html[data-theme="light"] .term-root .finviz-thumb .thumb-label {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #DFDAEE;
+  color: #4A4463;
+}
+
+html[data-theme="light"] .term-root .finviz-thumb .thumb-val {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #DFDAEE;
+}
+
+html[data-theme="light"] .term-root .strat-strip {
+  border-color: #DFDAEE;
+  border-left-color: #6842E8;
+  background: linear-gradient(90deg, rgba(104, 66, 232, 0.08), #FFFFFF);
+}
+
+html[data-theme="light"] .term-root .strat-chip {
+  border-color: rgba(104, 66, 232, 0.35);
+  background: rgba(104, 66, 232, 0.08);
+}
+
+/* --------------------------------------------------------------------------
+   2. dashboard.astro — .dash
+   -------------------------------------------------------------------------- */
+html[data-theme="light"] .dash .dash-select {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+  color: #18122B;
+}
+
+html[data-theme="light"] .dash .dash-select option {
+  background: #FFFFFF;
+  color: #18122B;
+}
+
+html[data-theme="light"] .dash .dash-panel {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+  box-shadow: 0 10px 30px rgba(36, 24, 78, 0.05);
+}
+
+html[data-theme="light"] .dash .chart-opts {
+  background: rgba(24, 18, 43, 0.025);
+  border-bottom-color: #ECE8F6;
+}
+
+html[data-theme="light"] .dash .opt-seg button {
+  background: #EFECF8;
+  color: #4A4463;
+}
+
+html[data-theme="light"] .dash .opt-seg button.active {
+  background: linear-gradient(135deg, #6842E8, #5A35D6);
+  color: #fff;
+}
+
+html[data-theme="light"] .dash .opt-check {
+  color: #4A4463;
+}
+
+html[data-theme="light"] .dash .c-legend .lg {
+  color: #766F8F;
+}
+
+html[data-theme="light"] .dash .c-legend .lg b {
+  color: #4A4463;
+}
+
+html[data-theme="light"] .dash .analyze-btn {
+  background: linear-gradient(135deg, #6842E8, #5A35D6);
+  border-color: rgba(104, 66, 232, 0.45);
+  color: #fff;
+  box-shadow: 0 8px 22px -6px rgba(104, 66, 232, 0.40);
+}
+
+html[data-theme="light"] .dash .analyze-btn:hover {
+  filter: none;
+  background: linear-gradient(135deg, #7450EE, #5A35D6);
+  color: #fff;
+}
+
+html[data-theme="light"] .dash .an-cell,
+html[data-theme="light"] .dash .an-panel {
+  background: #F6F4FB;
+  border-color: #E6E2F2;
+}
+
+html[data-theme="light"] .dash .an-conv {
+  color: #4A4463;
+}
+
+html[data-theme="light"] .dash .conv-high {
+  color: #0B8A5F;
+  border-color: rgba(11, 138, 95, 0.40);
+}
+
+html[data-theme="light"] .dash .conv-mid {
+  color: #8A671F;
+  border-color: rgba(138, 103, 31, 0.40);
+}
+
+html[data-theme="light"] .dash .conv-low {
+  color: #766F8F;
+}
+
+html[data-theme="light"] .dash .an-gauge-dot {
+  background: #18122B;
+  border-color: #F6F4FB;
+  box-shadow: 0 0 10px rgba(36, 24, 78, 0.28);
+}
+
+html[data-theme="light"] .dash .an-table tbody tr:hover td {
+  background: rgba(24, 18, 43, 0.03);
+}
+
+html[data-theme="light"] .dash .an-table tr.an-row-active td {
+  background: rgba(104, 66, 232, 0.08);
+}
+
+html[data-theme="light"] .dash .kpi-item {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+}
+
+html[data-theme="light"] .dash .kpi-item .v {
+  color: #18122B;
+}
+
+/* Shortcuts modal is appended to <body>, so scope it globally. */
+html[data-theme="light"] .shortcuts-modal {
+  background: rgba(24, 18, 43, 0.38);
+}
+
+html[data-theme="light"] .shortcuts-card {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+  color: #18122B;
+  box-shadow: 0 24px 60px rgba(36, 24, 78, 0.20);
+}
+
+html[data-theme="light"] .shortcuts-card code {
+  background: #EFECF8;
+  border-color: #DFDAEE;
+  color: #5A35D6;
+}
+
+html[data-theme="light"] .shortcuts-close {
+  color: #766F8F;
+}
+
+/* --------------------------------------------------------------------------
+   3. execution.astro — .ex
+   -------------------------------------------------------------------------- */
+html[data-theme="light"] .ex {
+  --ex-bg: #F6F4FB;
+  --ex-panel: #FFFFFF;
+  --ex-inner: #F4F2FB;
+  --ex-border: #DFDAEE;
+  --ex-border-soft: #ECE8F6;
+  --ex-text: #18122B;
+  --ex-dim: #4A4463;
+  --ex-faint: #766F8F;
+  --ex-accent: #6842E8;
+  --ex-accent-warm: #5A35D6;
+  --ex-accent-deep: #5A35D6;
+  --ex-green: #0B8A5F;
+  --ex-red: #C92D4C;
+  --ex-gold: #8A671F;
+}
+
+html[data-theme="light"] .ex .ex-statusbar,
+html[data-theme="light"] .ex .ex-panel {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+  box-shadow: 0 8px 24px rgba(36, 24, 78, 0.05);
+}
+
+html[data-theme="light"] .ex .ex-step {
+  background: #F4F2FB;
+  border-color: #E6E2F2;
+}
+
+html[data-theme="light"] .ex .ex-code {
+  background: #EFECF8;
+  border-color: #DFDAEE;
+  color: #4A4463;
+}
+
+html[data-theme="light"] .ex .ex-note {
+  background: rgba(104, 66, 232, 0.05);
+  border-left-color: #8A671F;
+}
+
+html[data-theme="light"] .ex .ex-strat-add {
+  background: rgba(24, 18, 43, 0.03);
+  border-color: #E6E2F2;
+}
+
+html[data-theme="light"] .ex .ex-drop {
+  background: rgba(104, 66, 232, 0.04);
+  border-color: rgba(104, 66, 232, 0.35);
+}
+
+html[data-theme="light"] .ex .ex-drop.dragging {
+  background: rgba(104, 66, 232, 0.10);
+}
+
+html[data-theme="light"] .ex .ex-field input,
+html[data-theme="light"] .ex .ex-field select {
+  background: #F6F4FB;
+  border-color: #DFDAEE;
+  color: #18122B;
+}
+
+html[data-theme="light"] .ex .ex-field input::placeholder {
+  color: #766F8F;
+}
+
+html[data-theme="light"] .ex .ex-field select option {
+  background: #FFFFFF;
+  color: #18122B;
+}
+
+html[data-theme="light"] .ex .ex-inline input {
+  background: #F6F4FB;
+  border: 1px solid #DFDAEE;
+  border-radius: 6px;
+  color: #18122B;
+}
+
+html[data-theme="light"] .ex .ex-chipbox {
+  background: #F6F4FB;
+  border-color: #DFDAEE;
+}
+
+html[data-theme="light"] .ex .ex-chipbox-empty {
+  color: #766F8F;
+}
+
+html[data-theme="light"] .ex .ex-manifest {
+  background: #F6F4FB;
+  border: 1px solid #DFDAEE;
+  border-radius: 8px;
+  padding: 9px 11px;
+  color: #4A4463;
+}
+
+html[data-theme="light"] .ex .ex-manifest:focus {
+  border-color: #8A671F;
+  color: #18122B;
+}
+
+html[data-theme="light"] .ex .ex-symbol-list {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+}
+
+html[data-theme="light"] .ex .ex-symbol-row {
+  border-bottom-color: rgba(24, 18, 43, 0.06);
+}
+
+html[data-theme="light"] .ex .ex-symbol-row:hover,
+html[data-theme="light"] .ex .ex-symbol-row:focus-visible {
+  background: rgba(104, 66, 232, 0.07);
+  color: #18122B;
+}
+
+html[data-theme="light"] .ex .ex-symbol-row.is-added {
+  color: #766F8F;
+}
+
+html[data-theme="light"] .ex .ex-symbol-chip {
+  border-color: rgba(104, 66, 232, 0.35);
+  background: rgba(104, 66, 232, 0.08);
+}
+
+html[data-theme="light"] .ex .ex-symbol-chip button:hover {
+  background: #8A671F;
+  color: #fff;
+}
+
+html[data-theme="light"] .ex .ex-btn {
+  background: #F6F4FB;
+  border-color: #DFDAEE;
+  color: #18122B;
+}
+
+html[data-theme="light"] .ex .ex-btn.primary {
+  background: linear-gradient(135deg, #6842E8, #5A35D6);
+  border-color: transparent;
+  color: #fff;
+}
+
+html[data-theme="light"] .ex .ex-btn.primary:hover {
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(104, 66, 232, 0.35);
+}
+
+html[data-theme="light"] .ex .ex-btn.danger {
+  border-color: rgba(201, 45, 76, 0.45);
+  color: #C92D4C;
+}
+
+html[data-theme="light"] .ex .ex-btn.danger:hover {
+  background: rgba(201, 45, 76, 0.08);
+  border-color: #C92D4C;
+  color: #C92D4C;
+}
+
+html[data-theme="light"] .ex .ex-btn.ghost {
+  background: transparent;
+}
+
+html[data-theme="light"] .ex .ex-side-btn {
+  background: #F6F4FB;
+  border-color: #DFDAEE;
+  color: #4A4463;
+}
+
+html[data-theme="light"] .ex .ex-side-btn.buy.active {
+  background: rgba(11, 138, 95, 0.10);
+  border-color: rgba(11, 138, 95, 0.45);
+  color: #0B8A5F;
+}
+
+html[data-theme="light"] .ex .ex-side-btn.sell.active {
+  background: rgba(201, 45, 76, 0.08);
+  border-color: rgba(201, 45, 76, 0.45);
+  color: #C92D4C;
+}
+
+html[data-theme="light"] .ex .ex-badge.live {
+  border-color: rgba(201, 45, 76, 0.40);
+  color: #C92D4C;
+}
+
+html[data-theme="light"] .ex .ex-badge.sim {
+  border-color: rgba(104, 66, 232, 0.35);
+  color: #5A35D6;
+}
+
+html[data-theme="light"] .ex .ex-badge.off {
+  color: #766F8F;
+}
+
+html[data-theme="light"] .ex .ex-chip.ok,
+html[data-theme="light"] .ex .ex-tag.ok {
+  border-color: rgba(11, 138, 95, 0.35);
+}
+
+html[data-theme="light"] .ex .ex-chip.warn,
+html[data-theme="light"] .ex .ex-tag.warn {
+  border-color: rgba(138, 103, 31, 0.35);
+}
+
+html[data-theme="light"] .ex .ex-chip.bad,
+html[data-theme="light"] .ex .ex-tag.bad {
+  border-color: rgba(201, 45, 76, 0.35);
+}
+
+html[data-theme="light"] .ex .ex-table-wrap {
+  background: #FFFFFF;
+  border-color: #E6E2F2;
+}
+
+html[data-theme="light"] .ex .ex-table th {
+  background: #F4F2FB;
+  border-bottom-color: #DFDAEE;
+}
+
+html[data-theme="light"] .ex .ex-table tbody tr:hover td {
+  background: rgba(24, 18, 43, 0.025);
+}
+
+html[data-theme="light"] .ex .ex-table tbody tr[data-bt-key]:hover {
+  background: rgba(24, 18, 43, 0.03);
+}
+
+html[data-theme="light"] .ex .ex-edit-row td {
+  background: rgba(104, 66, 232, 0.05);
+}
+
+html[data-theme="light"] .ex .ex-details {
+  border-color: #E6E2F2;
+}
+
+html[data-theme="light"] .ex .ex-rule {
+  border-top-color: #E6E2F2;
+}
+
+/* The equity-curve canvas is drawn for a dark surface: keep its host as a
+   deep ink inset with a light border. */
+html[data-theme="light"] .ex .ex-chart-wrap {
+  background: #0E0C18;
+  border-color: #DFDAEE;
+}
+
+html[data-theme="light"] .ex .ex-chart-wrap .ex-chart-head,
+html[data-theme="light"] .ex .ex-chart-wrap .ex-mono {
+  color: #B8B3CF;
+}
+
+html[data-theme="light"] .ex .ex-toast {
+  background: rgba(255, 255, 255, 0.97);
+  border-color: #DFDAEE;
+  color: #18122B;
+  box-shadow: 0 20px 50px rgba(36, 24, 78, 0.16);
+}
+
+html[data-theme="light"] .ex .ex-toast.ok {
+  border-color: rgba(11, 138, 95, 0.40);
+}
+
+html[data-theme="light"] .ex .ex-toast.bad {
+  border-color: rgba(201, 45, 76, 0.45);
+}
+
+/* --------------------------------------------------------------------------
+   4. news.astro — #newsPage
+   -------------------------------------------------------------------------- */
+html[data-theme="light"] #newsPage .nw-clock,
+html[data-theme="light"] #newsPage .nw-togglebar {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: #DFDAEE;
+  box-shadow: 0 8px 22px rgba(36, 24, 78, 0.04);
+}
+
+html[data-theme="light"] #newsPage .nw-stat,
+html[data-theme="light"] #newsPage .nw-pager,
+html[data-theme="light"] #newsPage .nw-filters,
+html[data-theme="light"] #newsPage .nw-panel,
+html[data-theme="light"] #newsPage .nw-form {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+  box-shadow: 0 8px 22px rgba(36, 24, 78, 0.04);
+}
+
+html[data-theme="light"] #newsPage .nw-seg {
+  background: #F6F4FB;
+  border-color: #DFDAEE;
+}
+
+html[data-theme="light"] #newsPage .nw-seg button.is-active {
+  background: #6842E8;
+  color: #fff;
+  box-shadow: 0 8px 22px -8px rgba(104, 66, 232, 0.45);
+}
+
+html[data-theme="light"] #newsPage .nw-tab {
+  background: linear-gradient(180deg, #FFFFFF, #F6F4FB);
+  border-color: #DFDAEE;
+  color: #4A4463;
+  box-shadow: 0 6px 18px rgba(36, 24, 78, 0.04);
+}
+
+html[data-theme="light"] #newsPage .nw-tab:hover {
+  color: #18122B;
+  border-color: #CFC8E4;
+}
+
+html[data-theme="light"] #newsPage .nw-tab.is-active {
+  color: #18122B;
+  border-color: rgba(104, 66, 232, 0.45);
+  background: linear-gradient(180deg, rgba(104, 66, 232, 0.10), #FFFFFF);
+  box-shadow: 0 10px 26px rgba(36, 24, 78, 0.08), inset 0 1px 0 #FFFFFF;
+}
+
+html[data-theme="light"] #newsPage .nw-dot.on {
+  background: #0B8A5F;
+  box-shadow: 0 0 10px rgba(11, 138, 95, 0.35);
+}
+
+html[data-theme="light"] #newsPage .nw-btn-primary {
+  background: #6842E8;
+  border-color: #6842E8;
+  color: #fff;
+}
+
+html[data-theme="light"] #newsPage .nw-btn-primary:hover {
+  background: #5A35D6;
+  border-color: #5A35D6;
+  color: #fff;
+  filter: none;
+}
+
+html[data-theme="light"] #newsPage .nw-thisweek {
+  color: #5A35D6;
+  background: rgba(104, 66, 232, 0.08);
+  border-color: rgba(104, 66, 232, 0.35);
+}
+
+html[data-theme="light"] #newsPage select option {
+  background: #FFFFFF;
+  color: #18122B;
+}
+
+html[data-theme="light"] #newsPage .nw-form input,
+html[data-theme="light"] #newsPage .nw-form textarea,
+html[data-theme="light"] #newsPage .nw-form select,
+html[data-theme="light"] #newsPage .nw-filters select,
+html[data-theme="light"] #newsPage .nw-daysel select {
+  background: #F6F4FB;
+  border-color: #DFDAEE;
+  color: #18122B;
+}
+
+html[data-theme="light"] #newsPage .nw-table-wrap {
+  background: linear-gradient(180deg, #FFFFFF, #FAF9FE);
+  border-color: #DFDAEE;
+  box-shadow: 0 18px 44px rgba(36, 24, 78, 0.06);
+}
+
+html[data-theme="light"] #newsPage .nw-table thead th {
+  background: rgba(24, 18, 43, 0.03);
+  border-bottom-color: #DFDAEE;
+}
+
+html[data-theme="light"] #newsPage .nw-table tbody tr.nw-row td {
+  border-bottom-color: #ECE8F6;
+}
+
+html[data-theme="light"] #newsPage .nw-table tbody tr.nw-row:hover td {
+  background: rgba(104, 66, 232, 0.05);
+}
+
+html[data-theme="light"] #newsPage .nw-table td:nth-child(5),
+html[data-theme="light"] #newsPage .nw-table td:nth-child(6),
+html[data-theme="light"] #newsPage .nw-table td:nth-child(7),
+html[data-theme="light"] #newsPage .nw-table thead th:nth-child(n + 5) {
+  border-left-color: #ECE8F6;
+}
+
+html[data-theme="light"] #newsPage .nw-dayrow td {
+  background: linear-gradient(90deg, rgba(104, 66, 232, 0.08), rgba(104, 66, 232, 0) 55%);
+  border-bottom-color: rgba(104, 66, 232, 0.20);
+}
+
+html[data-theme="light"] #newsPage .nw-day-count {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+}
+
+html[data-theme="light"] #newsPage .nw-goldtag {
+  color: #5A35D6;
+  border-color: rgba(104, 66, 232, 0.35);
+  background: rgba(104, 66, 232, 0.08);
+}
+
+html[data-theme="light"] #newsPage .nw-goldtag-soft {
+  color: #766F8F;
+  border-color: #DFDAEE;
+  background: transparent;
+}
+
+html[data-theme="light"] #newsPage .nw-cur-usd {
+  color: #6842E8;
+}
+
+html[data-theme="light"] #newsPage .nw-cur-eur {
+  color: #0B8A5F;
+}
+
+html[data-theme="light"] #newsPage .nw-cur-gbp {
+  color: #5A35D6;
+}
+
+html[data-theme="light"] #newsPage .nw-impact-high {
+  background: #C92D4C;
+  box-shadow: 0 0 10px rgba(201, 45, 76, 0.30);
+}
+
+html[data-theme="light"] #newsPage .nw-impact-medium {
+  background: #8A671F;
+  box-shadow: 0 0 10px rgba(138, 103, 31, 0.25);
+}
+
+html[data-theme="light"] #newsPage .nw-pill-high {
+  color: #C92D4C;
+  background: rgba(201, 45, 76, 0.08);
+  border-color: rgba(201, 45, 76, 0.30);
+}
+
+html[data-theme="light"] #newsPage .nw-pill-medium {
+  color: #8A671F;
+  background: rgba(138, 103, 31, 0.08);
+  border-color: rgba(138, 103, 31, 0.28);
+}
+
+html[data-theme="light"] #newsPage .nw-num-actual {
+  color: #0B8A5F;
+}
+
+html[data-theme="light"] #newsPage .nw-verdict-bullish {
+  border-color: rgba(11, 138, 95, 0.40);
+}
+
+html[data-theme="light"] #newsPage .nw-verdict-bearish {
+  border-color: rgba(201, 45, 76, 0.35);
+}
+
+html[data-theme="light"] #newsPage .nw-verdict-neutral {
+  border-color: rgba(138, 103, 31, 0.35);
+}
+
+html[data-theme="light"] #newsPage .nw-verdict-bullish .nw-verdict-value {
+  color: #0B8A5F;
+}
+
+html[data-theme="light"] #newsPage .nw-verdict-bearish .nw-verdict-value {
+  color: #C92D4C;
+}
+
+html[data-theme="light"] #newsPage .nw-verdict-neutral .nw-verdict-value {
+  color: #8A671F;
+}
+
+html[data-theme="light"] #newsPage .nw-confbar-high {
+  background: #0B8A5F;
+}
+
+html[data-theme="light"] #newsPage .nw-confbar-mid {
+  background: #8A671F;
+}
+
+html[data-theme="light"] #newsPage .nw-confbar-low {
+  background: #6842E8;
+}
+
+html[data-theme="light"] #newsPage .nw-out-beat {
+  color: #C92D4C;
+  background: rgba(201, 45, 76, 0.08);
+  border-color: rgba(201, 45, 76, 0.30);
+}
+
+html[data-theme="light"] #newsPage .nw-out-miss {
+  color: #0B8A5F;
+  background: rgba(11, 138, 95, 0.08);
+  border-color: rgba(11, 138, 95, 0.30);
+}
+
+html[data-theme="light"] #newsPage .nw-out-inline {
+  color: #8A671F;
+  background: rgba(138, 103, 31, 0.08);
+  border-color: rgba(138, 103, 31, 0.30);
+}
+
+html[data-theme="light"] #newsPage .nw-out-none {
+  color: #766F8F;
+  border-color: #DFDAEE;
+}
+
+html[data-theme="light"] #newsPage .nw-bull {
+  color: #0B8A5F;
+}
+
+html[data-theme="light"] #newsPage .nw-bear {
+  color: #C92D4C;
+}
+
+html[data-theme="light"] #newsPage .nw-neutral {
+  color: #8A671F;
+}
+
+html[data-theme="light"] #newsPage .nw-conf-high {
+  color: #0B8A5F;
+}
+
+html[data-theme="light"] #newsPage .nw-conf-mid {
+  color: #8A671F;
+}
+
+html[data-theme="light"] #newsPage .nw-conf-low {
+  color: #6842E8;
+}
+
+html[data-theme="light"] #newsPage .nw-error {
+  color: #C92D4C;
+}
+
+html[data-theme="light"] #newsPage .nw-pred,
+html[data-theme="light"] #newsPage .nw-cross div,
+html[data-theme="light"] #newsPage .nw-scenario {
+  background: #F6F4FB;
+  border-color: #DFDAEE;
+}
+
+html[data-theme="light"] #newsPage .nw-conflictbox {
+  background: rgba(138, 103, 31, 0.06);
+  border-color: rgba(138, 103, 31, 0.28);
+}
+
+html[data-theme="light"] #newsPage .nw-note code.inline {
+  color: #5A35D6;
+  background: #F6F4FB;
+  border-color: #DFDAEE;
+}
+
+/* --------------------------------------------------------------------------
+   5. ai.astro — .ai-page
+   -------------------------------------------------------------------------- */
+html[data-theme="light"] .ai-page .ai-badge {
+  color: #5A35D6;
+  border-color: rgba(104, 66, 232, 0.30);
+  background: rgba(104, 66, 232, 0.07);
+}
+
+html[data-theme="light"] .ai-page .ai-card,
+html[data-theme="light"] .ai-page .ai-code-card,
+html[data-theme="light"] .ai-page .ai-table-wrap {
+  background: #FFFFFF;
+  border-color: #DFDAEE;
+  box-shadow: 0 8px 22px rgba(36, 24, 78, 0.04);
+}
+
+html[data-theme="light"] .ai-page .ai-card-primary {
+  border-color: rgba(104, 66, 232, 0.45);
+  box-shadow: 0 0 0 1px rgba(104, 66, 232, 0.12) inset, 0 8px 22px rgba(36, 24, 78, 0.05);
+}
+
+html[data-theme="light"] .ai-page .ai-card > code,
+html[data-theme="light"] .ai-page .ai-card code.inline {
+  color: #5A35D6;
+  background: #F4F2FB;
+  border-color: #DFDAEE;
+}
+
+html[data-theme="light"] .ai-page .ai-copy {
+  background: #FFFFFF;
+  border-color: #CFC8E4;
+  color: #4A4463;
+}
+
+html[data-theme="light"] .ai-page .ai-copy:hover {
+  color: #18122B;
+  border-color: #6842E8;
+  background: rgba(104, 66, 232, 0.06);
+}
+
+html[data-theme="light"] .ai-page .ai-label,
+html[data-theme="light"] .ai-page .ai-hint {
+  color: #766F8F;
+}
+
+html[data-theme="light"] .ai-page .ai-table th {
+  color: #766F8F;
+  background: #F6F4FB;
+  border-bottom-color: #DFDAEE;
+}
+
+html[data-theme="light"] .ai-page .ai-table td {
+  color: #4A4463;
+  border-bottom-color: #ECE8F6;
+}
+
+html[data-theme="light"] .ai-page .ai-table td:first-child {
+  color: #5A35D6;
+}
+
+html[data-theme="light"] .ai-page .ai-code-card pre {
+  background: #F6F4FB;
+  border-color: #DFDAEE;
+  color: #18122B;
+}
+
+html[data-theme="light"] .ai-page .ai-section-head h2 {
+  color: #18122B;
+}

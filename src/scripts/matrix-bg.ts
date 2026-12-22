@@ -22,6 +22,13 @@ export function mountMatrixBg(): void {
   const drops: number[] = [];
   let lastDraw = 0;
 
+  // Theme-aware palette. Dark keeps the original cherry/gold rain on an
+  // obsidian trail; light switches to violet-gold glyphs on a pale trail.
+  const TRAIL_DARK = 'rgba(6, 3, 8, 0.16)';
+  const TRAIL_LIGHT = 'rgba(246, 244, 251, 0.28)';
+  let currentTheme: 'dark' | 'light' =
+    document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let isReduced = reduced();
 
@@ -36,11 +43,15 @@ export function mountMatrixBg(): void {
   }
 
   function pushColumn(x: number, y: number): void {
-    // faint cherry trail + occasional gold head glyph
-    if (Math.random() < 0.08) {
-      ctx!.fillStyle = 'rgba(201, 162, 75, 0.55)';
+    // faint trail + occasional gold head glyph, tuned per theme
+    if (currentTheme === 'light') {
+      ctx!.fillStyle = Math.random() < 0.06
+        ? 'rgba(138, 103, 31, 0.42)'
+        : 'rgba(104, 66, 232, 0.30)';
     } else {
-      ctx!.fillStyle = 'rgba(226, 69, 108, 0.42)';
+      ctx!.fillStyle = Math.random() < 0.08
+        ? 'rgba(201, 162, 75, 0.55)'
+        : 'rgba(226, 69, 108, 0.42)';
     }
     ctx!.fillText(Math.random() < 0.5 ? '0' : '1', x, y % canvas.height);
   }
@@ -65,7 +76,7 @@ export function mountMatrixBg(): void {
     }
     if (!isReduced && now - lastDraw >= 55) { // ~18fps: plenty for ambient rain
       lastDraw = now;
-      ctx!.fillStyle = 'rgba(6, 3, 8, 0.16)';
+      ctx!.fillStyle = currentTheme === 'light' ? TRAIL_LIGHT : TRAIL_DARK;
       ctx!.fillRect(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < cols; i++) {
         drops[i] += 2.2;
@@ -78,5 +89,15 @@ export function mountMatrixBg(): void {
 
   size();
   window.addEventListener('resize', size, { passive: true });
+  window.addEventListener('vaelor:themechange', (event) => {
+    const theme = (event as CustomEvent<{ theme?: string }>).detail?.theme;
+    const next: 'dark' | 'light' = theme === 'light' ? 'light' : 'dark';
+    if (next === currentTheme) return;
+    currentTheme = next;
+    // Drop the old trail fully so the previous theme's canvas fill does not
+    // linger (dark fill under multiply would darken the light page).
+    ctx!.clearRect(0, 0, canvas.width, canvas.height);
+    drawStatic();
+  });
   requestAnimationFrame(tick);
 }

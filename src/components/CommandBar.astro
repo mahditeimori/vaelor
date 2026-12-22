@@ -1,0 +1,156 @@
+---
+import '../styles/command-bar.css';
+---
+
+<section
+  class="cmd-shell"
+  data-cmd-bar
+  data-api="https://trading-llc-mcp.mahdi-t8256.workers.dev"
+  data-feed="pending"
+  data-open="false"
+  aria-label="Vaelor command bar"
+  dir="ltr"
+>
+  <div class="cmd-aura" aria-hidden="true"></div>
+
+  <div class="cmd-stage">
+    <div class="cmd-anchor">
+      <div class="cmd-frame">
+        <div class="cmd-bar">
+          <div class="cmd-holo" aria-hidden="true">
+            <span class="cmd-holo-grid"></span>
+            <span class="cmd-holo-beam"></span>
+          </div>
+
+          <form class="cmd-form" role="search" aria-label="Search the Vaelor desk" novalidate>
+            <div class="cmd-input-row">
+              <span class="cmd-monogram" aria-hidden="true">
+                <span class="cmd-monogram-glyph">›</span>
+              </span>
+
+              <label class="cmd-sr-only" for="cmdInput">Search the Vaelor desk</label>
+              <input
+                class="cmd-input"
+                id="cmdInput"
+                name="q"
+                type="text"
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="cmdResults"
+                aria-autocomplete="list"
+                aria-activedescendant=""
+                aria-haspopup="listbox"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="Search the desk — markets, structure, execution…"
+              />
+
+              <kbd class="cmd-kbd" id="cmdKbd" aria-hidden="true">Ctrl K</kbd>
+
+              <button class="cmd-submit" id="cmdSubmit" type="submit" aria-label="Open selected destination">
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+                  <path
+                    d="M3 8h9M8.5 4l4 4-4 4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"></path>
+                </svg>
+              </button>
+            </div>
+          </form>
+
+          <div class="cmd-pulse" role="group" aria-label="Market pulse">
+            <div class="cmd-pulse-primary" data-cmd-ticker="gold">
+              <div class="cmd-pulse-readout">
+                <div class="cmd-pulse-head">
+                  <span class="cmd-pulse-label">XAU/USD</span>
+                  <span class="cmd-pulse-divider" aria-hidden="true">/</span>
+                  <span class="cmd-pulse-status" id="cmdFeedStatus" data-cmd-status aria-live="polite">
+                    <span class="cmd-status-dot" aria-hidden="true"></span>
+                    <span data-cmd-status-text>Syncing feed</span>
+                  </span>
+                </div>
+                <div class="cmd-pulse-quote">
+                  <span class="cmd-pulse-price" data-cmd-price>2,341.80</span>
+                  <span class="cmd-pulse-change cmd-pos" data-cmd-change>+0.82%</span>
+                </div>
+              </div>
+
+              <svg
+                class="cmd-spark cmd-spark-primary"
+                data-cmd-spark
+                data-dir="up"
+                viewBox="0 0 120 32"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <defs>
+                  <linearGradient id="cmdSparkLineGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" class="cmd-spark-stop-a"></stop>
+                    <stop offset="1" class="cmd-spark-stop-b"></stop>
+                  </linearGradient>
+                  <linearGradient id="cmdSparkAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" class="cmd-spark-area-a"></stop>
+                    <stop offset="1" class="cmd-spark-area-b"></stop>
+                  </linearGradient>
+                </defs>
+                <path
+                  class="cmd-spark-area"
+                  data-cmd-spark-area
+                  fill="url(#cmdSparkAreaGrad)"
+                  d="M2 25 L8 23 L14 25.5 L20 20 L26 22 L32 17 L38 19 L44 13.5 L50 16 L56 12 L62 14.5 L68 10 L74 12.5 L80 8.5 L86 11 L92 7 L98 9.5 L104 5.5 L110 7.5 L118 3.8 L118 32 L2 32 Z"></path>
+                <path
+                  class="cmd-spark-line"
+                  data-cmd-spark-line
+                  fill="none"
+                  stroke="url(#cmdSparkLineGrad)"
+                  d="M2 25 L8 23 L14 25.5 L20 20 L26 22 L32 17 L38 19 L44 13.5 L50 16 L56 12 L62 14.5 L68 10 L74 12.5 L80 8.5 L86 11 L92 7 L98 9.5 L104 5.5 L110 7.5 L118 3.8"></path>
+                <circle class="cmd-spark-dot" data-cmd-spark-dot cx="118" cy="3.8" r="2.2"></circle>
+              </svg>
+            </div>
+
+            <div class="cmd-pulse-chips" role="group" aria-label="Additional market pulse">
+              <div class="cmd-chip" data-cmd-ticker="dxy">
+                <span class="cmd-chip-label">DXY</span>
+                <span class="cmd-chip-line">
+                  <span class="cmd-chip-price" data-cmd-price>104.82</span>
+                  <span class="cmd-chip-change cmd-neg" data-cmd-change>-0.21%</span>
+                </span>
+              </div>
+              <div class="cmd-chip cmd-chip-secondary" data-cmd-ticker="nasdaq_futures">
+                <span class="cmd-chip-label">NQ</span>
+                <span class="cmd-chip-line">
+                  <span class="cmd-chip-price" data-cmd-price>18,420</span>
+                  <span class="cmd-chip-change cmd-pos" data-cmd-change>+0.64%</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="cmd-results"
+          id="cmdResults"
+          role="listbox"
+          aria-label="Suggested destinations"
+          hidden
+        ></div>
+      </div>
+    </div>
+
+    <div class="cmd-hint">
+      <span class="cmd-hint-keys">
+        <kbd>↑</kbd><kbd>↓</kbd> navigate
+        <span class="cmd-hint-sep" aria-hidden="true">·</span>
+        <kbd>↵</kbd> open
+        <span class="cmd-hint-sep" aria-hidden="true">·</span>
+        <kbd>esc</kbd> close
+      </span>
+      <span class="cmd-hint-note">Vaelor desk index — type to filter</span>
+    </div>
+  </div>
+</section>

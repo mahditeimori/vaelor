@@ -7,15 +7,25 @@ const { title, description = 'Vaelor member dashboard — live access and execut
 import '../styles/global.css';
 import '../styles/ui-enhancements.css';
 import '../styles/saasui.css';
+import '../styles/theme.css';
+import '../styles/theme-pages.css';
 ---
 
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
+    <script is:inline>
+      (function () {
+        try {
+          var t = localStorage.getItem('vaelor-theme');
+          if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    </script>
     <title>{title} — Vaelor Trading LLC</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,6 +37,8 @@ import '../styles/saasui.css';
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <script>
       import { mountUI } from '../scripts/ui.ts';
+      import { initTheme } from '../scripts/theme.ts';
+      initTheme();
       mountUI();
     </script>
   </head>
@@ -80,6 +92,10 @@ import '../styles/saasui.css';
           </div>
           <div class="md-topbar-right">
             <span class="md-chip"><span class="dot"></span><span data-i18n="md.live">LIVE</span></span>
+            <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light theme" title="Switch to light theme">
+              <svg class="tt-icon tt-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/></svg>
+              <svg class="tt-icon tt-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>
+            </button>
             <a href="/login.html" class="nav-cta" data-i18n="nav.signin">Sign in</a>
           </div>
         </header>

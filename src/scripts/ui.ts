@@ -1,9 +1,10 @@
 ﻿/**
- * Shared UI layer: scroll motion, close buttons, progress bar.
+ * Shared UI layer: scroll motion, close buttons, progress bar, theme toggle.
  * English-only site. Idempotent — safe to import from every layout.
  */
 import { mountCollapsibles } from './collapsible.ts';
 import { mountMagneticButtons } from './magnetic.ts';
+import { mountThemeToggle } from './theme.ts';
 
 function mountScrollProgress(): void {
   const bar = document.getElementById('scrollProgress');
@@ -64,4 +65,5 @@ export function mountUI(): void {
   mountClosers();
   mountCollapsibles();
   mountMagneticButtons();
+  mountThemeToggle();
 }
